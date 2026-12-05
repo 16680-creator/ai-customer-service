@@ -63,6 +63,20 @@ spring:
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN cloud-06-gw-route -->
+![图解：Spring Cloud Gateway 断言选路与洋葱过滤器链](../../assets/images/04-cloud/06-gateway-route-filter-chain.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：洋葱双轨图一眼看穿 WebFlux 网关的异步执行流：先由 `RoutePredicateHandlerMapping` 匹配唯一路由，再把全局与局部过滤器混排成一条按 `order` 推进的洋葱链。
+
+- **前置全局层（负 order）**：鉴权 `AuthFilter`、限流 `RateLimitFilter` 排在最外层，违规直接返回 401/429 短路拦截，绝不让脏流量穿透到业务微服务。
+- **路由局部层 + LB 解析**：依次执行 `StripPrefix`、熔断器包装，再由 `ReactiveLoadBalancerClientFilter`（10150）把 `lb://` 换为物理 IP。
+- **链尾发包（MAX_VALUE）**：`NettyRoutingFilter` 异步转发下游；响应回来时沿 `.then(...)` 逆序出栈记录日志和耗时！
+
+> 💡 **读码先记这一句**：WebFlux 网关头号铁律：**严禁在自定义 GlobalFilter 里做任何同步阻塞 IO**，否则瞬间卡死 Netty EventLoop 线程！
+
+<!-- VISUAL:END cloud-06-gw-route -->
+
+
 ### 1.1 一次请求经过哪些人
 
 ```mermaid

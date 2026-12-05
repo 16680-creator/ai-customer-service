@@ -7,6 +7,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN cs-08-cpu-cache -->
+![图解：CPU L1/L2/L3 缓存行、MESI 协议、64 字节伪共享与内存屏障](assets/images/08-cpu-cache-mesi-barrier.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：把 Java 并发里抽象的 `volatile` 和 `LongAdder` 拉到物理硬件层面降维看一眼：为什么单核读写极快，多核并发改相邻两个变量却突然慢十倍？全都在这 64 字节缓存行里！
+
+- **缓存行（Cache Line = 64 字节）**：CPU 每次从内存抓数据不是只抓 1 个变量，而是一次拉一整块 **64 字节连续内存**进 L1/L2 缓存！
+- **伪共享（False Sharing）**：两个毫不相干的 `volatile` 变量 `a` 和 `b` 若挤在同一个 64 字节缓存行里，核 1 改 `a` 会按 **MESI 协议**把核 2 的整条缓存行置为 `Invalid` 失效，导致核 2 读 `b` 被迫穿透回主内存！**`LongAdder` / `@Contended` 用字节填充把它们隔开在不同缓存行**！
+- **Store Buffer 与内存屏障**：为了不等 MESI 失效确认（Invalidate Ack），CPU 先把写放进本地 `Store Buffer` 偷跑导致“写后读重排”；`volatile` 在硬件层面就是插入 **内存屏障指令（x86 `lock addl`）** 强制刷出写缓冲并禁用乱序！
+
+> 💡 **核心记忆点**：理解了伪共享，你就一下子看懂了为什么 JDK 8 高并发计数器 `LongAdder` 比 `AtomicLong` 快几十倍：不仅分散到 `Cell[]` 减少 CAS 冲突，每个 `Cell` 还打了 `@Contended` 填充隔开 64B 缓存行！
+
+<!-- VISUAL:END cs-08-cpu-cache -->
+
+---
+
 ## 一、先立结论：JMM 是协议，硬件是物理
 
 Java 内存模型（主内存/工作内存/happens-before）是一份**协议规范**，它存在的唯一理由是：**物理机就是乱序且延迟可见的**。

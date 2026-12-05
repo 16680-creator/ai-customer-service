@@ -58,6 +58,20 @@ public static Object proxyOf(Class<?> targetClass) {
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN spring-aop-02 -->
+![图解：JDK 动态代理 vs CGLIB 动态代理选择开关与底层原理对比](../../assets/images/01-spring/07-jdk-vs-cglib-proxy.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：左右双栏直观对照 `DefaultAopProxyFactory` 的二选一逻辑、底层字节码机制、注入方式差异以及最容易踩中的限制坑。
+
+- **选择开关（15 行源码）**：只要 `proxyTargetClass=true`（Spring Boot 默认）、`optimize=true` 或目标类没有业务接口，就走类代理分支；除非目标本身是接口 / Lambda / 已有 JDK 代理，否则落到 CGLIB。
+- **JDK 代理特征**：运行时生成实现相同接口的 `$ProxyN`，反射调用目标，只能按接口类型注入。
+- **CGLIB 代理特征**：运行时生成目标类的子类，用 `FastClass` 加速调用 + Objenesis 绕过无参构造限制，但拦不住 `final` / `private` / `static` 方法。
+
+> 💡 **读码先记这一句**：无论 JDK 还是 CGLIB，目标对象内部的 `this.foo()` 指向的都是原始裸对象，**全都会绕过代理**！
+
+<!-- VISUAL:END spring-aop-02 -->
+
+
 先看二选一的决策树：
 
 ```mermaid

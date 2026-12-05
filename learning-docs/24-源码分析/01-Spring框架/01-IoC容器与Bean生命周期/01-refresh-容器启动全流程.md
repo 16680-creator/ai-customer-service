@@ -43,6 +43,24 @@ try (var ctx = new AnnotationConfigApplicationContext(App.class)) {
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN spring-ioc-01 -->
+![图解：AbstractApplicationContext#refresh() 十二步启动全景](../../assets/images/01-spring/01-refresh-12-steps.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：把 `refresh()` 冗长的 12 个方法按职责切成「准备场地 → 补图纸装质检线 → 接事件与容器 → 造对象剪彩」四大阶段，一眼分清先后因果。
+
+- **阶段一（1~4 步）备空厂**：`prepareRefresh` 标记激活，`prepareBeanFactory` 配齐工具箱并直接塞进 `environment` 等 4 个“现房”单例（它们不在 `BeanDefinition` 里！）。
+- **阶段二（5~6 步）最关键**：第 5 步 `invokeBeanFactoryPostProcessors` 解析 `@Configuration`/`@ComponentScan` 补齐全部图纸；第 6 步 `registerBeanPostProcessors` 把 `@Autowired` 和 AOP 代理器等质检员提前造好排队。
+- **阶段三（7~10 步）接外部能力**：装国际化、事件广播器；第 9 步 `onRefresh()` 是空钩子，**Spring Boot 正是在这里启动内嵌 Tomcat**！
+- **阶段四（11~12 步）批量施工**：第 11 步 `preInstantiateSingletons()` 才真正按图纸批量 `getBean` 造出业务单例，第 12 步清缓存并广播 `ContextRefreshedEvent`。
+
+> 💡 **读码先记这一句**：1~4 备工厂，5 补图纸，6 装处理器，7~10 接事件/Tomcat，11 批量造单例，12 剪彩发事件。
+
+<!-- VISUAL:END spring-ioc-01 -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 sequenceDiagram
     participant Main as main()
@@ -61,6 +79,8 @@ sequenceDiagram
     AC->>BF: preInstantiateSingletons()（第 11 步）
     AC-->>Main: 容器就绪，可 getBean
 ```
+
+</details>
 
 > 读图说明：三个箭头是全文主线。①`GAC->>BF`：`beanFactory` 是 `GenericApplicationContext` 的字段，**不是** `AbstractApplicationContext` 的字段；②`Ctx->>Ctx: register(...)` 只登记图纸；③`AC->>BF: preInstantiateSingletons()` 才是"施工"。箭头顺序就是排查启动问题的顺序。
 

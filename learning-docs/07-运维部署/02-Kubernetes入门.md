@@ -7,6 +7,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN ops-02-k8s -->
+![图解：本项目 deploy/k8s/ 全景与流量从 Ingress 到 Pod 的完整链路](assets/images/02-kubernetes-deployment-flow.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：一张全景图把 K8s 晦涩的 YAML 名词全部翻译成运维直觉：Ingress 是外网门卫，Service 是集群内固定服务名+负载均衡，Deployment 管无状态微服务副本自愈，StatefulSet + PVC 管有状态 MySQL！
+
+- **Deployment vs StatefulSet**：`order`/`chat`/`gateway` 等无状态服务用 **Deployment**（Pod 随机名、随时水平扩缩）；MySQL/Redis/ES 有数据与固定网络标识，用 **StatefulSet + PVC**。
+- **ConfigMap & Secret**：把 `NACOS_ADDR`、环境变量等非密配置放 ConfigMap，把数据库密码、JWT 密钥、API Key 放 Secret，与镜像解耦！
+- **三大健康探针**：`startupProbe`（保护慢启动 JVM 不被误杀）→ `readinessProbe`（没就绪不切流量进来）→ `livenessProbe`（死锁僵死自动重启 Pod）！
+
+> 💡 **核心记忆点**：滚动更新时若新 Pod 还没初始化完就切入流量会直接 502——正确配置 **`readinessProbe` 对接 `/actuator/health/readiness`** 是零中断发布的基石！
+
+<!-- VISUAL:END ops-02-k8s -->
+
+---
+
 ## 零、一张图看懂整套部署逻辑（先建立全局观）
 
 新手最常见的困惑是"概念很多但不知道它们怎么串起来"。先看这条完整链路：

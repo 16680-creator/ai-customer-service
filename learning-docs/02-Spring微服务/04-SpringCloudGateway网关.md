@@ -28,6 +28,21 @@ ai-cs-gateway/src/main/java/com/aics/gateway/
 
 ---
 
+<!-- VISUAL:BEGIN ms-04-gateway -->
+![图解：ai-cs-gateway 网关鉴权、最少连接负载均衡与三层韧性](assets/images/04-gateway-architecture.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：把本项目 `ai-cs-gateway` 的核心代码串成一条流水线：路由匹配 → `AuthFilter` JWT+API Key 双鉴权 → 三层韧性防线 → 最少连接负载均衡转发。
+
+- **Java DSL 路由**：`RouteConfig` 统一管理 10 个下游微服务的路径路由、前缀剥离与专属熔断/限流过滤器。
+- **双凭证鉴权 `AuthFilter`**：白名单放行公开接口，其余支持 JWT Bearer Token 或 `X-API-Key`，验签通过后把 `X-User-Id`/`X-User-Role` 注入下游请求头（并先剥除客户端伪造头防越权！）。
+- **三层韧性 + 自适应 LB**：Redis 分布式令牌桶/滑动窗口限流 → Resilience4j 断路器快速降级 → `LeastConnectionsLoadBalancer` 按在途请求数挑最空闲节点！
+
+> 💡 **核心记忆点**：CORS 跨域只能配在网关层统一处理，下游业务服务切勿再重复加 `@CrossOrigin`，否则响应头重复会直接被浏览器拦截！
+
+<!-- VISUAL:END ms-04-gateway -->
+
+---
+
 ## 一、网关解决什么问题？
 
 ```

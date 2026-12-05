@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN fe-09-vite -->
+![图解：Vite 开发期 ESM 秒开 vs 生产期 Rollup 打包工程化全景](assets/images/09-vite-engineering.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：为什么 Vite 启动比老牌 Webpack 快 10 倍？图中一左一右讲清 Vite 开发期按需加载 ESM 与生产期 Rollup 打包的原理，加上代码规范三件套闭环！
+
+- **开发期为什么秒开**：Webpack 必须把所有文件全打包完才起服务；Vite 直接起 HTTP 服务利用浏览器原生 **ESM `<script type="module">`**，浏览器请求哪个文件才实时编译哪个（且用 Go 写的 `esbuild` 预构建 `node_modules`）！
+- **生产期为何仍要打包**：生产环境不能让浏览器发几百个零碎模块请求，Vite 底层调用 **Rollup** 做 Tree-Shaking（剔除死代码）、代码分割（分包缓存）和压缩输出 `dist/`。
+- **规范三件套**：`ESLint`（查代码逻辑错误）+ `Prettier`（统一缩进/分号/换行格式）+ `Husky + lint-staged`（Git commit 前自动拦截不规范代码）。
+
+> 💡 **核心记忆点**：记住 Vite 环境变量安全红线：只有 **`VITE_`** 开头的变量才会被打包进前端 JS，**绝不能把后端密钥/数据库密码写成 `VITE_`**！
+
+<!-- VISUAL:END fe-09-vite -->
+
+---
+
 ## 一、工程化全景：先建立 Maven ↔ npm 对照表
 
 | 前端 | Java 世界 | 说明 |

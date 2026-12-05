@@ -30,6 +30,23 @@
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN cloud-02-nacos-reg -->
+![图解：服务上线全链路——从 Tomcat 端口就绪到 Nacos 3.3 gRPC 注册](../../assets/images/04-cloud/02-nacos-service-registration.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：6 步交互时序图清晰拆解“为什么必须等 Tomcat 开端口后才向 Nacos 注册”，以及 Nacos 3.3 如何用 gRPC 长连接取代旧版 HTTP 心跳风暴。
+
+- **第 1~2 步（Spring Cloud 契约）**：`AbstractAutoServiceRegistration` 监听 `WebServerInitializedEvent`，确保本机端口真正监听后才触发注册。
+- **第 3~5 步（Nacos 3.3 gRPC）**：临时实例经 `NamingGrpcClientProxy` 连 9848 端口发送 `InstanceRequest`；服务端靠长连接本身探活，断连即秒级剔除！
+- **第 6 步（优雅下线）**：收到停机信号触发 `ContextClosedEvent` 主动发送注销请求，减少流量打到下线节点的窗口期。
+
+> 💡 **读码先记这一句**：记牢端口差异：Nacos 2.x/3.x 客户端通信走 **主端口 + 1000（默认 9848）的 gRPC**，云安全组和 K8s Service 千万别漏放行 9848！
+
+<!-- VISUAL:END cloud-02-nacos-reg -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
   subgraph boot["Spring Boot 启动阶段"]
@@ -73,6 +90,8 @@ flowchart TD
   GRPC -->|"InstanceRequest REGISTER_INSTANCE"| SRV
   HTTP -->|"POST /nacos/v1/ns/instance"| SRV
 ```
+
+</details>
 
 > 读图说明：
 > 1. **上面两层是"什么时候注册"，下面三层是"怎么注册"**。`AbstractAutoServiceRegistration` 完全不认识 Nacos，它只认 `ServiceRegistry` 和 `AutoServiceRegistration` 两个接口——这就是为什么换个注册中心（Consul/Eureka/Zookeeper）时，你的业务代码一行都不用改。

@@ -6,6 +6,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN cs-06-container -->
+![图解：Linux 容器三大基石——Namespace 视图隔离、cgroup 资源限额与 OverlayFS 分层](assets/images/06-container-namespace-cgroup.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：彻底祛魅 Docker 容器！容器不是“轻量虚拟机”，它本质上就是一个**被 Linux 内核 `namespace` 蒙住眼睛、`cgroup` 勒住资源上限、`overlayfs` 挂了联合目录的普通宿主机进程**！
+
+- **6 大 `namespace`（隔离视图，“骗”过进程）**：`PID`（以为自己是 1 号进程）、`NET`（拥有独立网卡 IP 与端口）、`MNT`（看到独立根目录 `/`）、`UTS`、`IPC`、`USER`——但在宿主机 `ps aux` 里它就是一个普通进程！
+- **`cgroup`（控制资源配额，防止吃光宿主机）**：限制最多能用多少核 CPU（`cpu.max`）和多少物理内存（`memory.max`）；一旦超内存配额直接触发容器内 OOM Killer！
+- **`overlayfs`（联合挂载 + 写时复制 CoW）**：底下一堆镜像层全部只读共享（`lowerdir`），容器启动只在最顶上加一层薄薄的可写层（`upperdir`），秒级启动几乎零拷贝开销！
+
+> 💡 **核心记忆点**：为什么宿主机上多个基于同一 JDK 基础镜像的微服务容器加起来几乎不额外占磁盘？全靠 `overlayfs` 把只读基础镜像层在所有容器间共享一份！
+
+<!-- VISUAL:END cs-06-container -->
+
+---
+
 ## 一、先立结论：容器不是虚拟机，是"被圈起来的进程"
 
 ```

@@ -65,6 +65,20 @@ afterPropertiesSet
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN spring-ioc-04 -->
+![图解：@Autowired 注入全链路与 resolveDependency 候选筛选算法](../../assets/images/01-spring/04-autowired-resolve-dependency.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：`@Autowired` 的完整工作拆成三大阶段：先扫描缓存注入点，再在属性填充阶段反射写入，核心决策全在 `DefaultListableBeanFactory#doResolveDependency` 的候选筛选漏斗中。
+
+- **阶段一（扫描登记）**：Bean 刚造完空壳时，`AutowiredAnnotationBeanPostProcessor` 就在 `postProcessMergedBeanDefinition` 把类及父类的 `@Autowired`/`@Value` 字段和方法扫成 `InjectionMetadata` 缓存起来。
+- **阶段二（反射赋值）**：`populateBean` 回调 `postProcessProperties`，把每个注入点打包成 `DependencyDescriptor` 交给工厂求解，拿到实例后打破 `private` 反射写入。
+- **阶段三（多候选决胜）**：先按类型捞候选 + `@Qualifier` 过滤；若仍剩多个候选，严格按 **`@Primary` → `@Priority` → 字段/参数名匹配** 决胜，否则抛 `NoUniqueBeanDefinitionException`。
+
+> 💡 **读码先记这一句**：记住 `@Autowired` 与 `@Resource` 的核心差别：前者先按类型再按名字兜底，后者默认先按名字再按类型。
+
+<!-- VISUAL:END spring-ioc-04 -->
+
+
 ### 1.1 从 `populateBean` 到真正写入字段
 
 ```mermaid

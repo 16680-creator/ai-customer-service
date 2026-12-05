@@ -99,6 +99,20 @@ spring:
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN cloud-07-gw-limit -->
+![图解：Gateway 断言工厂、KeyResolver 与 Redis 令牌桶限流原理](../../assets/images/04-cloud/07-gateway-predicate-ratelimit.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：三栏卡片把 Gateway 最核心的三个扩展机制讲透：断言组合规则、`KeyResolver` 限流维度解耦，以及 Redis+Lua 原子令牌桶。
+
+- **断言工厂**：同一路由下的多个 Predicate 是 AND 关系，支持 `Path`/`Header`/`Weight` 等开箱即用的灰度路由能力。
+- **按谁限 vs 怎么限解耦**：`KeyResolver` 决定按 IP、按用户 ID 还是按接口路径限流；`RedisRateLimiter` 决定令牌桶速率与突发容量。
+- **Redis + Lua 原子性**：通过单段 Lua 脚本把“算时间补令牌 + 判余量 + 扣减写回”合成原子操作，集群多网关节点共享配额且零竞态！
+
+> 💡 **读码先记这一句**：AI 对话类高成本接口建议按 `X-User-Id` 做用户级令牌桶限流，防止单个恶意账号拖垮整池大模型配额。
+
+<!-- VISUAL:END cloud-07-gw-limit -->
+
+
 ### 1.1 一行配置是怎么变成断言/过滤器的
 
 ```mermaid

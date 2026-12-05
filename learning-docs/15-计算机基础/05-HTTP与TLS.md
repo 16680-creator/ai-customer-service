@@ -7,6 +7,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN cs-05-http-tls -->
+![图解：HTTP/1.1 vs HTTP/2 vs HTTP/3 演进、SSE/WebSocket 与 TLS 1.3](assets/images/05-http-sse-tls-evolution.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：一张三栏演进图带你彻底分清 HTTP/1.1（文本+队头阻塞）、HTTP/2（多路复用+二进制分帧）、HTTP/3（QUIC over UDP 消灭 TCP 队头阻塞），以及 SSE、WebSocket 与 TLS 1.3 握手！
+
+- **HTTP/1.1 → 2 → 3 演进动力**：HTTP/1.1 同条 TCP 连接必须一问一答串行（应用层队头阻塞）；**HTTP/2** 靠二进制流多路复用彻底解决应用层阻塞，但单条 TCP 丢一个包仍会卡住所有流；**HTTP/3** 直接换走 **UDP + QUIC**，彻底消灭传输层队头阻塞！
+- **SSE vs WebSocket**：AI 逐字流式对话只是服务端→前端单向推文本，**SSE（纯 HTTP `text/event-stream`）** 最轻量且支持断线自动重连；只有需要双向高频推拉才上 WebSocket（`101 Switching Protocols` 升级协议）。
+- **TLS 1.3 提速**：把 TLS 1.2 的 2-RTT 握手砍成 **1-RTT**（甚至会话恢复 **0-RTT**），并废弃弱加密套件！
+
+> 💡 **核心记忆点**：本项目网关 `:8080` 与前端通信默认基于 HTTP/1.1 + Keep-Alive，对外挂上 Nginx / Ingress 开启 HTTP/2 + TLS 1.3 即可零改业务代码获得成倍并发提升！
+
+<!-- VISUAL:END cs-05-http-tls -->
+
+---
+
 ## 一、项目请求全景：为什么一切从 8080 说起
 
 ```

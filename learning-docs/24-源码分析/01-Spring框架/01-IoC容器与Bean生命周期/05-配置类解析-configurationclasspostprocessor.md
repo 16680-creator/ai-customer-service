@@ -69,6 +69,21 @@ class MyConfig {
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN spring-ioc-05 -->
+![图解：ConfigurationClassPostProcessor 两阶段把注解变成图纸与增强代理](../../assets/images/01-spring/05-configuration-class-postprocessor.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：`@Configuration` / `@ComponentScan` / `@Import` / `@Bean` 本身没有魔法，全靠 `ConfigurationClassPostProcessor` 在 `refresh()` 第 5 步按「递归解析 → 落图纸 → FULL 类 CGLIB 增强」三步翻译成标准容器数据结构。
+
+- **阶段一（递归解析注解图）**：先给配置类贴上 **FULL**（`proxyBeanMethods=true`）或 **LITE** 标签，再严格按「内部类 → `@PropertySource` → `@ComponentScan` → `@Import` → `@ImportResource` → `@Bean` → 父类」递归解析。
+- **Boot 自动配置的入口**：所有普通配置类解析完后才触发 `DeferredImportSelector`，保证用户自定义的 Bean 图纸先于 Boot 自动配置入库。
+- **阶段二（写入 BeanFactory）**：`ConfigurationClassBeanDefinitionReader` 把解析出的内存模型逐条落地为 `BeanDefinition`，并执行 `ImportBeanDefinitionRegistrar`（如 `@MapperScan`）。
+- **阶段三（FULL 类 CGLIB 增强）**：为 FULL 配置类生成 CGLIB 子类，内部 `@Bean` 方法互调时由 `BeanMethodInterceptor` 拦截转成 `beanFactory.getBean()`，死守单例语义！
+
+> 💡 **读码先记这一句**：配置类里没有 `@Bean` 方法互相调用时，写 `@Configuration(proxyBeanMethods = false)` 可跳过 CGLIB 增强，启动更快且对 AOT 友好。
+
+<!-- VISUAL:END spring-ioc-05 -->
+
+
 ### 1.1 它在 `refresh()` 的哪个阶段
 
 ```mermaid

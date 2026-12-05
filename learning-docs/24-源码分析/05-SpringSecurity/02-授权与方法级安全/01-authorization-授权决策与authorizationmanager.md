@@ -70,6 +70,20 @@ org.springframework.security.authorization.AuthorizationDeniedException: Access 
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN sec-03-authz -->
+![图解：Security 7.2 授权决策机制 AuthorizationFilter → AuthorizationManager](../../assets/images/05-security/03-authorization-manager-decision.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：四步流水线直击 Security 7.2 新版授权体系：`AuthorizationManager` 把曾经复杂的投票器体系简化为一个干净的函数式裁决接口。
+
+- **延迟读身份（STEP 1）**：向 `AuthorizationManager` 传的是 `Supplier<Authentication>`，`permitAll()` 路径连 Session 都不触发读取！
+- **先写优先（STEP 2）**：`authorizeHttpRequests` 规则自上而下按 First Match Wins 匹配，越具体的路径越要写在最前面。
+- **只返回决定（STEP 3~4）**：返回 `AuthorizationResult(granted)`；拒绝时由 `AuthorizationFilter` 抛异常，外层再按“匿名 → 401、已登录 → 403”精准分流！
+
+> 💡 **读码先记这一句**：最常见配置错误：数据库存了 `"ADMIN"` 却在代码里写 `hasRole("ADMIN")`（它会自动检查 `"ROLE_ADMIN"`）；无前缀权限请用 `hasAuthority("ADMIN")`！
+
+<!-- VISUAL:END sec-03-authz -->
+
+
 ### 1.1 一次请求里的授权流程
 
 ```mermaid

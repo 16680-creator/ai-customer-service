@@ -36,6 +36,24 @@ FilterChainProxy[Filter Chains: [DefaultSecurityFilterChain defined as 'defaultS
 
 ## 1. 一张全景地图
 
+<!-- VISUAL:BEGIN sec-01-filterchain -->
+![图解：Spring Security 过滤器链全景——从 Tomcat Filter 到 SecurityFilterChain](../../assets/images/05-security/01-filterchainproxy-architecture.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：洋葱双轨图清晰拆解 Tomcat 只注册了 1 个 `DelegatingFilterProxy`，如何转交给 `FilterChainProxy` 并串联 4 大核心安全过滤器，再在出栈时清理上下文。
+
+- **第一层 `SecurityContextHolderFilter`**：去程放入懒加载身份上下文，回程 `finally` 必须彻底清空 `ThreadLocal`，杜绝线程池复用导致的用户串号！
+- **第二层认证过滤器**：解析 JWT / 表单凭证并交 `AuthenticationManager` 验证，通过后写入 `SecurityContext`。
+- **第三层 `ExceptionTranslationFilter`**：故意紧贴在授权过滤器外面，专门兜底把内层抛出的安全异常翻译成 401（未登录）或 403（无权限）！
+- **第四层 `AuthorizationFilter`**：链尾把守 URL 规则，放行后才真正交回 Tomcat 链进入 `DispatcherServlet`。
+
+> 💡 **读码先记这一句**：配置多条 `SecurityFilterChain` 时，按 `@Order` 匹配**第一条命中的链**，其余链不会再执行！
+
+<!-- VISUAL:END sec-01-filterchain -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
     subgraph BOOT["Spring Boot 启动期"]
@@ -59,6 +77,8 @@ flowchart TD
     end
     A4 --> R2
 ```
+
+</details>
 
 > 读图说明：图里唯一一条**跨阶段**的虚线很重要——启动期注册的 `DelegatingFilterProxyRegistrationBean` 并不持有真正的 `FilterChainProxy`，它只记住一个 bean 名。所以"Security 的 bean 初始化异常"经常要等到**第一个请求**才炸出来。另外注意 `R7 → R8` 用的是实线：`AuthorizationFilter` 放行后**不会**直接调 `DispatcherServlet`，而是继续沿 `VirtualFilterChain` 退出，最后才由原始 `FilterChain` 把请求交给 `DispatcherServlet`。
 

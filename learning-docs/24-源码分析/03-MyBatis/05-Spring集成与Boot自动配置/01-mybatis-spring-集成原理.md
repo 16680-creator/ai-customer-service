@@ -89,6 +89,23 @@ flowchart TD
 
 ## 1. 整体地图（先图后码）
 
+<!-- VISUAL:BEGIN mybatis-11-spring-int -->
+![图解：mybatis-spring 三剑客集成原理](../../assets/images/03-mybatis/11-mybatis-spring-integration.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：原生 `DefaultSqlSession` 非线程安全，而 Spring Service 都是单例——图中三剑客完美化解了这一核心矛盾。
+
+- **剑客 1 `SqlSessionFactoryBean`**：把 MyBatis 事务工厂替换为 `SpringManagedTransactionFactory`，使其与 Spring 共用同一条 `ThreadLocal` 连接。
+- **剑客 2 `SqlSessionTemplate`**：外套一层线程安全的 JDK 代理 `SqlSessionInterceptor`，每次调用动态向当前线程事务取专属 `SqlSession`，用完按事务边界统一提交或关闭！
+- **剑客 3 `@MapperScan` + `MapperFactoryBean`**：把扫描到的 Mapper 接口图纸偷换成 `MapperFactoryBean`，注入时由 `getObject()` 吐出绑定了 `SqlSessionTemplate` 的动态代理。
+
+> 💡 **读码先记这一句**：面试官问“Mapper 接口如何注入 Spring”，顺着「@MapperScan → ClassPathMapperScanner → 偷换 MapperFactoryBean → getObject() 返代理」答满得分！
+
+<!-- VISUAL:END mybatis-11-spring-int -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart LR
     subgraph 启动期
@@ -108,6 +125,8 @@ flowchart LR
       N --> O["DefaultSqlSession → Executor"]
     end
 ```
+
+</details>
 
 **读图说明**：启动期有两条独立支线——"建工厂"（左）与"建 mapper Bean"（右），它们通过同一个 `Configuration` 交汇：`MapperFactoryBean#checkDaoConfig` 把 mapper 接口注册进 `Configuration`（同时解析注解上的 `@Select` 等），而 `SqlSessionTemplate` 执行时又从同一个 `Configuration` 取 `MappedStatement`。运行期 `getObject()` 每次返回的都是"同一个小巧的 `MapperProxy`"（`isSingleton=true`，代理内部无状态，真正的会话从 `SqlSessionTemplate` 按事务取）。
 

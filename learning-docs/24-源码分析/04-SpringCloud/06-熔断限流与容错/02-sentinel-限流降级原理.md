@@ -26,6 +26,20 @@
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN cloud-11-sentinel -->
+![图解：Sentinel ProcessorSlotChain 责任链与 LeapArray 滑动时间窗](../../assets/images/04-cloud/11-sentinel-slot-chain.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：四段流水线还原 `SphU.entry("resource")` 内部整条 `ProcessorSlotChain` 的接力过程：前半段建节点记账，后半段查账执法！
+
+- **前半段（Slot 1~3）建树与记账**：`NodeSelectorSlot` + `ClusterBuilderSlot` 定位调用树，`StatisticSlot` 借无锁 **`LeapArray` 滑动时间窗**精准统计毫秒级 QPS、RT 与异常数。
+- **后半段（Slot 4~6）按账执法**：`FlowSlot` 控 QPS/线程数（支持快速失败、WarmUp 预热、匀速排队），`DegradeSlot` 熔断，`SystemSlot` 整机 Load 自保！
+- **统一拦截信号**：任一规则不通过即抛 `BlockException`，由调用方捕获走 `blockHandler` 优雅降级。
+
+> 💡 **读码先记这一句**：Sentinel 性能极高的秘密就在 `LeapArray`：用环形数组把 1 秒拆成多个时间桶 + `LongAdder` 分段累加，高并发下几乎零锁竞争！
+
+<!-- VISUAL:END cloud-11-sentinel -->
+
+
 ### 1.1 一次 `SphU.entry` 里发生了什么
 
 ```mermaid

@@ -38,6 +38,23 @@ class DsTest {
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN spring-data-02 -->
+![图解：Spring 数据访问全景——一个 DataSource 统管 JDBC / JPA / MyBatis](../../assets/images/01-spring/18-datasource-orm-integration.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：三栏全景图揭示 Spring 数据访问层为什么能兼容并蓄：底层共用同一个 `DataSource` 和 `TransactionSynchronizationManager`，上层按场景自由选型甚至同事务混用。
+
+- **统一连接基座**：Boot 默认装配 HikariCP，事务管理器把物理连接放进 `ThreadLocal`，全链路所有数据访问组件向 `DataSourceUtils` 统一领连接。
+- **三大范式并存**：追求轻量直连用 `JdbcTemplate`/`JdbcClient`；偏领域对象自动脏检查用 JPA；复杂动态 SQL 用 MyBatis。
+- **混用边界提醒**：`JdbcTemplate` 与 MyBatis 共享 `DataSourceTransactionManager` 天然强一致；若与 JPA 混用，需用 `JpaTransactionManager` 并在查前注意 `flush()`。
+
+> 💡 **读码先记这一句**：不管上层换了哪种 ORM 框架，只要它们底层从同一个 `DataSourceUtils` 拿连接，就能放心地编排在同一个 `@Transactional` 事务里。
+
+<!-- VISUAL:END spring-data-02 -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
     A["spring.datasource.* 属性<br/>DataSourceProperties"] --> B{"DataSourceAutoConfiguration<br/>是否生效?"}
@@ -60,6 +77,8 @@ flowchart TD
     N --> P
     O --> P
 ```
+
+</details>
 
 > **读图说明**：从上往下三条主线——先看 A→B→C 这层"要不要装配 `DataSource`"的判断，再看 D/E/F 这层"装配哪一个池"，最后看 H 分叉出的三条数据访问栈（JdbcTemplate / JPA / MyBatis）。最关键的箭头是 **G→H**：无论最终是哪个池，`url/username/password/driver` 都不是直接从 `spring.datasource.*` 读的，而是先被包装成 `JdbcConnectionDetails`，再交给 `DataSourceBuilder` 去 build。最底部的 P 是本组的公共底座——三条栈最终都通过 `DataSourceUtils` 从同一个 `DataSource` 上拿线程绑定连接，这也是"同一个 `@Transactional` 能同时覆盖 JDBC 和 JPA 写操作"的物理原因。
 

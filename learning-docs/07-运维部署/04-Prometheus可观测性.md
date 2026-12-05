@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN ops-04-prometheus -->
+![图解：Prometheus 指标拉取管道 + Tempo OTLP 链路追踪双管道架构](assets/images/04-observability-metrics-traces.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：一张双栏图把现代可观测性最核心的两条管道讲明白：左边是 Prometheus **定时 Pull 拉取**各服务 `/actuator/prometheus` 指标；右边是服务**异步 Push** OTLP Trace 给 Tempo，最终在 Grafana 里通过 `TraceId` 打通联动！
+
+- **指标管道（Pull 模型）**：Spring Boot Actuator + Micrometer 把 JVM 内存、Tomcat 线程、HTTP QPS/P99、Redis 命中率暴露在 `/actuator/prometheus`，Prometheus Server 每 15s 主动来拉取一次存入时序库。
+- **链路管道（Push 模型）**：Micrometer Tracing + OpenTelemetry 自动把单次跨 5 个微服务的调用串联成同一 `traceId` 树，异步批量推送给 **Grafana Tempo**。
+- **Grafana 统一看板**：看曲线告警先看 Prometheus Dashboard；发现 P99 耗时飙高，直接点进关联的 Exemplar / Tempo 链路，一眼看穿究竟是哪一条 SQL 或下游 Feign 慢了！
+
+> 💡 **核心记忆点**：PromQL 最常用三件套：`rate(http_server_requests_seconds_count[1m])` 算 QPS、`histogram_quantile(0.99, ...)` 算 P99 延迟、按 `status=~"5.."` 算错误率！
+
+<!-- VISUAL:END ops-04-prometheus -->
+
+---
+
 ## 零、先定位：可观测性在整套部署逻辑里的位置
 
 ```

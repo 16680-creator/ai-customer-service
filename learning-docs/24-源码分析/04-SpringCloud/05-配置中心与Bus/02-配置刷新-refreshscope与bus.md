@@ -27,6 +27,23 @@
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN cloud-09-refreshscope -->
+![图解：RefreshScope 销毁重建 + Rebind + Bus 集群广播原理](../../assets/images/04-cloud/09-refreshscope-and-bus.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：上半部看透 `@RefreshScope` 的“不变外壳（ScopedProxy）+ 可销毁肉身（RefreshScope Cache）”双层代理秘密，下半部看清一次热刷新的 3 步链式反应。
+
+- **为什么旧引用不会失效**：其他 Bean 注入的其实是永久不变的 CGLIB 代理壳；刷新时只销毁 `RefreshScope` 里的真实对象，下次调方法再按新 `Environment` 懒重建！
+- **`@ConfigurationProperties` 天然免贴 `@RefreshScope`**：`ConfigurationPropertiesRebinder` 监听 `EnvironmentChangeEvent` 后会自动对所有配置属性类重新绑定！
+- **集群同步**：配合 Spring Cloud Bus 或 Nacos 长连接推送，一处修改全集群实例秒级热更新。
+
+> 💡 **读码先记这一句**：凡是需要动态调优的参数，优先收进 `@ConfigurationProperties` 配置类，省心又少一层代理开销！
+
+<!-- VISUAL:END cloud-09-refreshscope -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -55,6 +72,8 @@ sequenceDiagram
     RS->>RS: cache 里没有实例 → objectFactory.getObject() 重新创建
     RS-->>User: 返回新实例（${...} 已按新环境重新解析）
 ```
+
+</details>
 
 **读图说明**：
 

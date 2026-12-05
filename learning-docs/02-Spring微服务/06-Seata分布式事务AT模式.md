@@ -9,6 +9,22 @@
 
 ---
 
+<!-- VISUAL:BEGIN ms-06-seata -->
+![图解：本项目下单扣库存 Seata AT 模式完整调用与回滚链路](assets/images/06-seata-at-order-product.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：结合本项目 `ai-cs-order` 调 `ai-cs-product` 扣库存真实场景，6 步看清全局事务 XID 如何跨 Feign 传播、一阶段如何写 `undo_log` 拿全局锁，以及异常时如何自动反向回滚。
+
+- **全局入口**：`OrderCreateTxService` 标 `@GlobalTransactional`，TM 向 Seata Server（TC）申请全局唯一 `XID` 并绑定线程。
+- **跨服务传播**：`order` 的 `SeataFeignInterceptor` 把 `XID` 放进请求头 `TX_XID`；`product` 侧由 `seata-http` 过滤器解出并绑定到下游线程！
+- **一阶段防脏写+释放本地锁**：`product` 的 `DataSourceProxy` 在同一本地事务内写业务表 + `undo_log` 前后镜像，向 TC 拿到行级全局锁后立即提交，极大提升并发！
+- **事务外加锁铁律**：本项目先在 `OrderCreateLockService` 拿 Redisson 分布式锁防重，再进 `@GlobalTransactional` 事务，避免锁内空占事务与数据库连接！
+
+> 💡 **核心记忆点**：Seata AT 在高并发场景下会向 TC 频繁申请全局锁，仅用于“强一致同步扣减”（如下单扣库存）；像通知、积分这类后置动作请用 RocketMQ 最终一致！
+
+<!-- VISUAL:END ms-06-seata -->
+
+---
+
 ## 一、完整调用图：order → OpenFeign → product + Seata Server
 
 下面的图同时展示两条路径：

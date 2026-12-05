@@ -3,6 +3,21 @@
 > 2026-08 落地：order 交易链路接入 Resilience4j 熔断，ProductClient/PayClient 配
 > FallbackFactory。核心是**按方法性质区分降级语义**——这也是本文最重要的一节。
 
+<!-- VISUAL:BEGIN ms-08-feign-cb -->
+![图解：OpenFeign 熔断开启与“读降级 vs 写失败”红线对比](assets/images/08-feign-circuitbreaker-semantics.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：开启 Feign 熔断只要一行配置，但 **Fallback 怎么写** 才是区分初级和资深工程师的分水岭：读接口可以优雅降级兜底，写接口绝对禁止静默吞错返假成功！
+
+- **一行接入**：`spring.cloud.openfeign.circuitbreaker.enabled=true` 自动用 Resilience4j 包裹全部 `@FeignClient`。
+- **读接口降级（允许兜底）**：查商品推荐、查热门知识库失败时，`FallbackFactory` 可返回缓存热榜或空列表，保证主页面不白屏。
+- **写接口红线（严禁吞错！）**：下单扣库存、调支付接口失败时，**必须显式抛出业务异常或 `ResponseStatusException`**，让上层感知并触发 Seata 全局回滚，绝不可返回 `Result.ok()` 欺骗用户！
+
+> 💡 **核心记忆点**：写 `FallbackFactory` 时记得把原异常 `cause` 打印出来再区分处置：否则线下排查根本不知道是超时、404 还是下游业务报错！
+
+<!-- VISUAL:END ms-08-feign-cb -->
+
+---
+
 ## 一、改造前的问题
 
 - 11 个 FeignClient（chat）与 order 的 2 个新 FeignClient 都**没有降级**：

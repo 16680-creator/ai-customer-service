@@ -53,6 +53,21 @@ WARN  org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandle
 
 ## 1. 整体地图（先图后码）
 
+<!-- VISUAL:BEGIN spring-mvc-01 -->
+![图解：DispatcherServlet#doDispatch() 中央调度全景图](../../assets/images/01-spring/13-dispatcherservlet-request-journey.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：一次 HTTP 请求进入 `DispatcherServlet#doDispatch()` 后，严格走完「找执行链 → 过前置拦截 → 适配器调 Controller → 异常/渲染/清理收尾」四个阶段共 10 步。
+
+- **阶段一（1~3 步）找路人**：`getHandler()` 问 `HandlerMapping` 拿到 `HandlerExecutionChain`（目标方法 + 拦截器列表），`getHandlerAdapter()` 找到能执行它的适配器。
+- **阶段二（4~5 步）前置拦截**：正向执行每个拦截器的 `preHandle()`；任一返回 `false` 立即短路并逆序触发前序拦截器的 `afterCompletion()`。
+- **阶段三（6~7 步）业务执行**：适配器解析入参、反射执行 Controller、序列化返回值（`@RestController` 直接写响应流并返回 `mv=null`），未抛异常才逆序跑 `postHandle()`。
+- **阶段四（8~10 步）兜底清理**：有异常交 `@RestControllerAdvice` 统一处理；最后在 `finally` 逆序跑 `afterCompletion()` 清理 `ThreadLocal`。
+
+> 💡 **读码先记这一句**：`DispatcherServlet` 自己不写任何业务解析逻辑，它是纯粹的“总调度台”，把变化全委派给 Mapping、Adapter、ExceptionResolver 和 ViewResolver。
+
+<!-- VISUAL:END spring-mvc-01 -->
+
+
 先看从 Servlet 容器到你的方法，一共跨了几个类：
 
 ```mermaid

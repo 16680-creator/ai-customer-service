@@ -46,6 +46,24 @@ Try setting a different JdbcType for this parameter or a different jdbcTypeForNu
 
 ## 1. 整体地图（先图后码）
 
+<!-- VISUAL:BEGIN mybatis-07-param-typehandler -->
+![图解：参数落库四步链 ParamNameResolver → ParameterMapping → TypeHandler](../../assets/images/03-mybatis/07-parameter-mapping-typehandler.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：从方法实参到 JDBC `PreparedStatement#setXxx()`，四步流水线把每一环的接力对象与关键扩展点全部标明。
+
+- **STEP 1 打包参数**：`ParamNameResolver` 把多参数或 `@Param` 注解打包为 `ParamMap`（同时提供参数名和 `param1/param2` 双键）。
+- **STEP 2 建映射清单**：解析 `#{prop, jdbcType=..., typeHandler=...}` 生成与 `?` 一一对应的 `List<ParameterMapping>`。
+- **STEP 3 四级取值**：`DefaultParameterHandler` 依次查附加参数 → null → 单值直转 → `MetaObject` 按路径表达式反射取值。
+- **STEP 4 类型落库**：`BaseTypeHandler` 统一处理 `null` 与非空转换，是实现 JSON 列自动存取、枚举转换与字段加密的标准扩展点！
+
+> 💡 **读码先记这一句**：多参数方法请养成一律加 `@Param("xxx")` 的好习惯，既防编译丢失参数名，又让 XML 可读性拉满。
+
+<!-- VISUAL:END mybatis-07-param-typehandler -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
     A["Mapper 接口方法<br/>selectById(Long id)"] --> B["ParamNameResolver<br/>构造函数收集参数名"]
@@ -60,6 +78,8 @@ flowchart TD
     J --> K["BaseTypeHandler.setParameter<br/>ps.setNull / setNonNullParameter"]
     K --> L["PreparedStatement"]
 ```
+
+</details>
 
 **读图说明**：上图从上到下就是"一次查询的参数侧全链路"——上半部分（A→G）发生在 **SQL 构建期**（`SqlSession#selectList` 里 `getBoundSql` 那一刻），下半部分（H→L）发生在 **参数绑定期**（`PreparedStatementHandler#parameterize`）。两条路径通过 `BoundSql` 里的 `List<ParameterMapping>` 衔接：**`BoundSql` 里只有 `?` 和映射元数据，真正的值要到 `DefaultParameterHandler` 才去对象里取**。这也解释了为什么同一个 `MappedStatement` 可以被不同参数对象复用——SQL 文本和映射在构建期确定，值在运行期定位。
 

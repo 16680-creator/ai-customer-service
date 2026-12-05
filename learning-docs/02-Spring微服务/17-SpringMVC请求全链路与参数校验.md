@@ -13,6 +13,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN ms-17-mvc -->
+![图解：Spring MVC 请求九站旅程与 SSE 流式对话特殊链路](assets/images/17-mvc-nine-stations-sse.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：把一个 HTTP 请求从进 Tomcat 到出 JSON（或转入 AI SSE 流式响应）拆成 9 个直观站点，并一张图厘清 Filter、Interceptor、AOP 三者执行坐标！
+
+- **九站核心链路**：Tomcat → Filter 链 → `DispatcherServlet` → `HandlerMapping` 找路由 → `Interceptor.preHandle` → 参数解析与 `@Valid` 校验 → Controller 业务（进 AOP） → Jackson 写 JSON / `@RestControllerAdvice` 异常兜底 → `afterCompletion`。
+- **三者执行嵌套顺序**：`Filter`（最外层 Servlet 规范，拿不到 Controller 注解）包裹 `HandlerInterceptor`（MVC 层，能拿 `HandlerMethod`）包裹 `AOP`（Spring Bean 方法层，能拿实参和返回值）！
+- **AI SSE 流式特例**：`ChatController` 返回 `SseEmitter` / `Flux<ServerSentEvent>` 时，请求释放 Servlet 主线程进入异步流式通道，边算边推分帧数据直到 `[DONE]`！
+
+> 💡 **核心记忆点**：参数校验统一用 DTO 字段上的 `@NotBlank`/`@Min` + Controller 形参上的 `@Valid`；校验失败自动抛 `MethodArgumentNotValidException`，直接由全局异常处理器收口！
+
+<!-- VISUAL:END ms-17-mvc -->
+
+---
+
 ## ⚡ 30 秒速记卡（先背这个，再往下看推导）
 
 ```text

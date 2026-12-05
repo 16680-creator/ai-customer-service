@@ -47,6 +47,23 @@ ms.setSqlSource(...);   // ❌ MappedStatement 一旦构建就是共享只读的
 
 ## 1. 整体地图（先图后码）
 
+<!-- VISUAL:BEGIN mybatis-09-plugin -->
+![图解：MyBatis 插件机制——InterceptorChain 四大对象代理与多层洋葱执行](../../assets/images/03-mybatis/09-plugin-four-objects-onion.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：洋葱双轨图直观展示多个 `Interceptor` 如何层层包裹四大核心对象，以及为什么“后注册的插件反而最先拦截”。
+
+- **切入点仅限四大对象**：`Executor`、`StatementHandler`、`ParameterHandler`、`ResultSetHandler` 在 `Configuration` 创建时都会穿过 `interceptorChain.pluginAll()`。
+- **白名单零损耗拦截**：`Plugin#invoke()` 只对命中 `@Intercepts/@Signature` 签名表的方法触发 `intercept(Invocation)`，其余方法直接反射透传。
+- **多层代理剥壳**：配置越靠后的插件被 `Plugin.wrap()` 套在越外层；若要修改底层 `StatementHandler` 的 `BoundSql`，记得循环用 `SystemMetaObject` 剥掉外层代理壳！
+
+> 💡 **读码先记这一句**：做分页拦截通常拦 `Executor#query`（如 PageHelper）或 `StatementHandler#prepare`（改写 SQL）。
+
+<!-- VISUAL:END mybatis-09-plugin -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
     A["Configuration#newExecutor<br/>newStatementHandler<br/>newParameterHandler<br/>newResultSetHandler"] --> B["InterceptorChain#pluginAll"]
@@ -63,6 +80,8 @@ flowchart TD
     K -->|否| M["method.invoke(target, args) 透传"]
     L --> N["invocation.proceed()"]
 ```
+
+</details>
 
 **读图说明**：图里有两个"过滤"决定插件是否生效——① `getAllInterfaces` 只返回"在签名表里出现过的接口"，所以**如果你把 `@Signature` 写成某个实现类而不是接口，代理就套不上**（`type` 必须是 `Executor`/`StatementHandler`/`ParameterHandler`/`ResultSetHandler` 这四个接口之一）；② `invoke` 里再按 `method.getDeclaringClass()` 查 `signatureMap`，只有**精确匹配的方法**才进 `intercept`，同一个接口的其它方法走透传。两个过滤都基于"方法对象相等"（`Method#equals` 比 声明类+名字+参数类型），所以 `args` 数组必须一字不差。
 

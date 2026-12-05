@@ -4,6 +4,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN ops-readme -->
+![图解：07-运维部署 7 大专题全景路线图](assets/images/00-devops-roadmap.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：围绕本项目真实生产交付链展开：从 Docker 容器化打包、Kubernetes 集群编排、Jenkins CI/CD 自动化发布，到 Prometheus/Tempo/Loki 可观测三支柱、XXL-Job 分布式调度与零丢失优雅停机。
+
+- **容器与编排（01~02）**：多阶段 Dockerfile 瘦身、`docker-compose` 本地全栈编排，以及 `deploy/k8s/` 的 Deployment / Service / StatefulSet / Ingress 映射。
+- **自动化与高可用（03、05、06）**：Jenkins 8 阶段流水线、XXL-Job 分布式关单兜底调度，以及 K8s PreStop + Spring 优雅停机实现发布零丢包。
+- **可观测三支柱（04、07）**：Metrics（Prometheus + Grafana）、Traces（OTel + Tempo）、Logs（Promtail + Loki）一网打尽！
+
+> 💡 **核心记忆点**：本地开发用 `docker-compose.yml` 一键拉中间件，上生产用 `Jenkinsfile-k8s` + `deploy/k8s/`，两套方案共享同一份配置思维！
+
+<!-- VISUAL:END ops-readme -->
+
+---
+
 ## 📚 章节导航
 
 | 章节 | 核心内容 | 难度 | 适用场景 |
@@ -15,6 +30,7 @@
 | 日志系统 | ELK Stack / Loki / 中心化日志 | ⭐⭐ | 故障排查 |
 | 配置管理 | Nacos / Apollo / 环境管理 | ⭐⭐ | 多环境治理 |
 | 灾备与恢复 | 备份策略 / RTO/RPO / 演练 | ⭐⭐⭐⭐ | 高可用设计 |
+| [08-K8s生产全量部署全景图](08-K8s生产全量部署全景图.md) | 前后端 / 全量微服务 / 中间件 / 数据库 / 可观测 / CI/CD 全栈生产拓扑 | ⭐⭐⭐⭐ | 生产上线总图 |
 
 ---
 

@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN fe-10-browser-cors -->
+![图解：CORS 跨域预检（OPTIONS）、前后端登录态存储与 HTTP 缓存机制](assets/images/10-browser-cors-cache.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：前后端联调 80% 的莫名报错都出在这一篇：为什么会报 CORS 跨域、预检 `OPTIONS` 怎么来的、JWT 存 `localStorage` 还是 `HttpOnly Cookie`，以及强缓存/协商缓存原理！
+
+- **CORS 跨域本质**：是**浏览器的同源策略保护**（协议+域名+端口任一不同即跨域），服务端其实收到了请求，只是浏览器把响应拦住了！非简单请求会先发 `OPTIONS` 预检询问网关 `Access-Control-Allow-*` 响应头。
+- **登录态存储选型**：`localStorage` 易读写但怕 XSS 偷走；**`HttpOnly + Secure + SameSite=Lax` Cookie** JS 读不到防 XSS，是最安全的方案（配合网关防 CSRF）。
+- **HTTP 缓存黄金搭配**：`index.html` 配 **`Cache-Control: no-cache`**（走协商缓存 ETag 保证发版立刻拿到新入口）；带 Hash 的 `assets/*.js` 配 **`max-age=31536000, immutable`**（一年强缓存秒开）！
+
+> 💡 **核心记忆点**：生产环境让 Nginx 统一把前端 `/` 和后端 `/api` 代理在同一域名端口下，**直接从根源消灭跨域和多余的 OPTIONS 预检请求**！
+
+<!-- VISUAL:END fe-10-browser-cors -->
+
+---
+
 ## 一、浏览器是半个操作系统
 
 ### 1.1 进程与线程模型

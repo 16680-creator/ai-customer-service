@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN ops-07-loki -->
+![图解：Loki 日志聚合架构与 ELK 成本对比](assets/images/07-loki-log-aggregation.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：补齐可观测性最后一块拼图（Logs）：为什么中小团队与云原生架构越来越偏爱 **Loki** 而不是沉重的 ELK？一张对比图讲清「只索引标签（Label），不全文索引正文」的轻量化哲学！
+
+- **可观测三支柱闭环**：Prometheus（指标）发现 QPS/延迟异常 → Tempo（链路）定位到 `ai-cs-order` 报错 → **Loki（日志）**凭 `traceId` 一键拉出完整异常堆栈！
+- **Loki vs ELK 核心差异**：ELK（Elasticsearch）对日志每行正文建倒排索引，内存/磁盘开销极大；**Loki 只对元数据标签（`app`、`namespace`、`level`）建极小索引**，日志原文压缩存对象存储，成本仅为 ELK 的 1/5~1/10！
+- **两条接入路线**：K8s 集群推荐 **Promtail DaemonSet** 采集容器标准输出（应用零侵入）；本地 Compose 也可直接通过 Logback Loki Appender 推送。
+
+> 💡 **核心记忆点**：用 Loki 的 LogQL 铁律：永远先用 `{app="ai-cs-order"}` 索引标签把范围缩到最小，再接 `|= "traceId-xxx"` 过滤文本，千万别把高基数的 `userId`/`traceId` 做成 Loki Label（会索引爆炸）！
+
+<!-- VISUAL:END ops-07-loki -->
+
+---
+
 ## 一、三支柱盘点：缺的就是 logs
 
 ```text

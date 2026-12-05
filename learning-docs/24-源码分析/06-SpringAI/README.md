@@ -6,6 +6,20 @@
 
 ## 学习目标
 
+<!-- VISUAL:BEGIN ai-roadmap -->
+![图解：Spring AI 2.1 源码全景——ChatClient、Advisor 链、工具调用、RAG 与 Agent](../assets/images/06-ai/00-spring-ai-roadmap.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：Spring AI 2.1 把看似前沿复杂的 AI 工程全部统一成 Spring 开发者最熟悉的套路：**流式 `ChatClient` + 洋葱 `Advisor` 链 + `ToolCallback` 抽象**。
+
+- **底座（01）**：看懂 `DefaultChatClient` 如何组装 `Prompt` 并把请求推过有序 `Advisor` 链，以及 2.1 全新升级的 **Session Memory**。
+- **能力增强（02）**：拆解“模型点菜、框架跑腿”的 `ToolCallingAdvisor` 多轮循环，和 `RetrievalAugmentationAdvisor` 的 0~7 步模块化 RAG 流水线。
+- **生态与可控自治（03）**：理解 MCP 协议如何把外部工具封装成标准 `ToolCallback`，以及生产级 Agent 必备的「上限 + 人工确认 + 决策模型」三道安全闸。
+
+> 💡 **读码先记这一句**：抓住 `Advisor` 这条红线：记忆、RAG、日志审计、安全护栏、工具循环，全都是可自由组合排序的 `Advisor`！
+
+<!-- VISUAL:END ai-roadmap -->
+
+
 - 能讲清 `ChatClient` 的 `prompt() → advisors → call()/stream()` 如何组装一次模型调用。
 - 知道 `Advisor` 链借鉴了 AOP 拦截器链的思想（`CallAdvisor` / `StreamAdvisor`）。
 - 能说清工具调用（tool call）的"模型返回 → 框架执行本地方法 → 回填结果再请求"回路。

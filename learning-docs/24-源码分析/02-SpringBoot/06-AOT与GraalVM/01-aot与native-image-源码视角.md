@@ -34,6 +34,23 @@ CGLIB 代理类是在运行时**生成**的（`com.example.Foo$$SpringCGLIB$$0`�
 
 ## 1. 全局地图：构建期与运行期
 
+<!-- VISUAL:BEGIN boot-10-aot -->
+![图解：AOT 编译期前置优化与 GraalVM Native Image 源码视角](../../assets/images/02-boot/10-aot-graalvm-native.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：三阶段对比清楚展示 AOT 如何把“每次启动都要重做一遍”的注解扫描、条件判断与反射元数据，提前在编译期固化成静态代码与 `RuntimeHints`。
+
+- **阶段一（构建期 AOT）**：`SpringApplicationAotProcessor` 刷到 `BeanFactory` 就绪后冻结条件结论，用 `ApplicationContextAotGenerator` 生成免反射的 `__BeanDefinitions.java` 与 `reflect-config.json`。
+- **阶段二（GraalVM 封闭世界编译）**：基于可达性分析裁剪无用代码并结合 `RuntimeHints` 编译为独立原生机器码二进制文件。
+- **阶段三（毫秒冷启动）**：运行期跳过扫描直接跑 AOT 生成的注册代码，冷启动与内存占用呈数量级下降。
+
+> 💡 **读码先记这一句**：AOT 是典型空间/灵活性换启动速度的权衡：它非常适合 Serverless 与弹性扩缩微服务，但条件注解结果在构建期即已锁定。
+
+<!-- VISUAL:END boot-10-aot -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
     subgraph BUILD["构建期（AOT processing）"]
@@ -59,6 +76,8 @@ flowchart TD
     B9 -.->|"生成的类 + JSON"| R1
     R1 --> R2 --> R3 --> R4
 ```
+
+</details>
 
 **读图说明**
 

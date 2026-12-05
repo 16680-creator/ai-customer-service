@@ -41,6 +41,23 @@ Boot 2.4 起 profile 激活分了两轮：第一轮（无 profile）已经把所
 
 ## 1. 全局地图：Environment 的层次与 ConfigData 四阶段
 
+<!-- VISUAL:BEGIN boot-07-configdata -->
+![图解：ConfigData 四阶段加载与 PropertySource 覆盖优先级](../../assets/images/02-boot/07-configdata-profile-loading.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：为什么 Boot 加载配置文件要跑两轮？图中四阶段流程把“无 Profile 导入 → 推导 Profile → 带 Profile 再导一遍”的完整覆盖顺序说得明明白白。
+
+- **优先级本质**：`Environment` 内部的 `MutablePropertySources` 是一个有序链表，查配置从头往后找第一个命中——排越靠前优先级越高！
+- **为何跑两轮**：阶段 2 先读 `application.yml` 才知道里边配了哪个 `spring.profiles.active` 和 `spring.config.import`；阶段 3 汇总出最终 Profile 集合；阶段 4 再带着 Profile 跑第二轮加载 `application-prod.yml` 并插入更高优先级位置。
+- **最终覆盖顺序**：命令行参数 > 环境变量 > 外部 `application-{profile}.yml` > 外部 `application.yml` > jar 包内 `{profile}.yml` > jar 包内默认 `application.yml`。
+
+> 💡 **读码先记这一句**：排查“为什么我改了 yaml 却不生效”，去 Actuator `/env` 或断点看 `environment.getPropertySources()` 链表里是不是有更高优先级源盖掉了它！
+
+<!-- VISUAL:END boot-07-configdata -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
     subgraph ENV["Environment 结构"]
@@ -66,6 +83,8 @@ flowchart TD
 
     P7 -.-> S4
 ```
+
+</details>
 
 **读图说明**
 

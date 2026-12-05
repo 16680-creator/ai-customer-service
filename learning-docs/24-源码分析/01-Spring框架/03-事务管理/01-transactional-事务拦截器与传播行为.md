@@ -77,6 +77,21 @@ public class OrderService {
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN spring-tx-01 -->
+![图解：@Transactional 执行骨架与 7 种传播行为核心决策流](../../assets/images/01-spring/10-tx-interceptor-propagation.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：`@Transactional` 本质是在代理上挂一条 `TransactionInterceptor`，按图中的 4 个阶段把“读注解 → 判传播借连接 → 跑业务判异常 → 提交或恢复挂起事务”串成闭环。
+
+- **STEP 1 读属性**：`TransactionAttributeSource` 解析并缓存传播行为、隔离级别、超时与回滚规则。
+- **STEP 2 传播分支**：先查 `ThreadLocal` 是否已有事务；`REQUIRED` 复用现有、`REQUIRES_NEW` 挂起旧连接另开新连接、`NESTED` 在同连接上打数据库 `SAVEPOINT`。
+- **STEP 3 异常裁决**：默认仅 `RuntimeException` 与 `Error` 触发回滚，受检异常不配 `rollbackFor` 会直接提交！
+- **STEP 4 收尾与恢复**：若内层 `REQUIRED` 标记了 `rollbackOnly=true`，外层即使 catch 住也会在提交时抛 `UnexpectedRollbackException`；最后解绑连接并恢复曾挂起的外层事务。
+
+> 💡 **读码先记这一句**：高并发场景慎用 `REQUIRES_NEW`：外层连接挂起不归还、内层又要再借一条，连接池偏小时极易引发连接池饥饿死锁！
+
+<!-- VISUAL:END spring-tx-01 -->
+
+
 这一节解决一个问题：**从一行 `@EnableTransactionManagement` 到一次 `commit()`，中间到底有几个环节**。
 
 先看全景图。图里每个框都是一个真实的类或方法，箭头是"谁调用谁"。

@@ -39,6 +39,21 @@ flowchart TD
 
 ## 依赖关系
 
+<!-- VISUAL:BEGIN spring-roadmap -->
+![图解：Spring Framework 7.1 五大主线源码全景地图](../assets/images/01-spring/00-spring-framework-roadmap.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：Spring Framework 看似庞大，本质只有五条相互咬合的主线：IoC 管对象，AOP 靠 IoC 的后置处理器造代理，事务靠 AOP + ThreadLocal 控连接，MVC 与数据访问全部建立在容器之上。
+
+- **01 IoC 与生命周期（5 篇）**：看懂 `refresh()` 12 步、`getBean()` 与三级缓存、`@Autowired` 和 `@Configuration` 如何把注解变成图纸。
+- **02 AOP 与代理（4 篇）**：弄懂 `wrapIfNecessary` 何时造代理、JDK vs CGLIB 怎么选、以及责任链洋葱通知顺序。
+- **03 事务管理（3 篇）**：把 `@Transactional` 落到 `TransactionInterceptor`、7 种传播行为与 `ThreadLocal` 连接绑定，彻底搞明白 10 种事务失效根因。
+- **04 Spring MVC（4 篇）+ 05 数据访问与测试（3 篇）**：从 `DispatcherServlet#doDispatch` 到参数解析与全局异常，再贯通 `JdbcTemplate` 与 Spring 7 `@MockitoBean`。
+
+> 💡 **读码先记这一句**：IoC 的 `BeanPostProcessor` 是整座 Spring 大厦的万能插槽——AOP、事务、依赖注入全都是插在它上面的扩展件。
+
+<!-- VISUAL:END spring-roadmap -->
+
+
 - 前置：Java 反射、动态代理（`java.lang.reflect.Proxy`）、Servlet 规范基础。
 - 后续：`02-SpringBoot`（Boot 只是把这些能力"自动装好"）、`03-MyBatis`（Spring 集成层用到这里的 `FactoryBean`/`SqlSessionFactory` 概念）。
 

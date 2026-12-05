@@ -36,6 +36,23 @@ Boot 3 里定制消息转换器最常用的写法是重写 `WebMvcConfigurer#ext
 
 ## 1. 地图：WebMvc 自动配置的两个类
 
+<!-- VISUAL:BEGIN boot-05-webmvc -->
+![图解：DispatcherServlet 如何零 web.xml 自动注册进内嵌 Tomcat](../../assets/images/02-boot/05-webmvc-autoconfig-dispatcher.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：6 步交互时序图清晰展示 `DispatcherServletAutoConfiguration` 与 `WebMvcAutoConfiguration` 如何借 `ServletContextInitializerBeans` 把 `DispatcherServlet` 挂到 Tomcat 的 `/` 路径上。
+
+- **第 1~3 步**：两个自动配置类分别往 IoC 注册 `DispatcherServlet`、`DispatcherServletRegistrationBean`（映射 `"/"`）以及全套 HandlerMapping/Adapter/Jackson 转换器。
+- **第 4~6 步**：内嵌 Tomcat 启动时触发 `TomcatStarter#onStartup()` → 收集所有 `RegistrationBean` → 调 `servletContext.addServlet()` 完成无 `web.xml` 注册！
+- **最大踩坑警告**：绝对不要随便在配置类上加 `@EnableWebMvc`——它会让 `WebMvcAutoConfiguration` 因 `@ConditionalOnMissingBean(WebMvcConfigurationSupport.class)` 整套失效！
+
+> 💡 **读码先记这一句**：要扩展拦截器、跨域、消息转换器，请实现 `WebMvcConfigurer`（增量扩展），不要用 `@EnableWebMvc`（全量接管）。
+
+<!-- VISUAL:END boot-05-webmvc -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
     subgraph DSC["DispatcherServletAutoConfiguration（@AutoConfigureOrder HIGHEST_PRECEDENCE）"]
@@ -57,6 +74,8 @@ flowchart TD
     U["你的 WebMvcConfigurer"] -.-> W2
     R["你的 WebMvcRegistrations"] -.-> W4
 ```
+
+</details>
 
 **读图说明**：
 

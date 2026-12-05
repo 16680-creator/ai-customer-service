@@ -39,6 +39,24 @@ Tomcat started on port 8080 (http) with context path ''
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN boot-02-autoconfig -->
+![图解：@EnableAutoConfiguration 自动配置全链路](../../assets/images/02-boot/02-enable-autoconfiguration.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：从 `@SpringBootApplication` 出发，4 步看懂 Boot 如何在几百毫秒内从上百个自动配置类里精准挑出你需要的几十个、且绝不覆盖用户自定义 Bean。
+
+- **STEP 1 延迟入口**：`@EnableAutoConfiguration` 导入 `AutoConfigurationImportSelector`（实现了 `DeferredImportSelector`），刻意等到用户业务配置类全部解析完才出手！
+- **STEP 2 读清单**：从全部 jar 的 `META-INF/spring/...AutoConfiguration.imports` 读取候选清单，去重并剔除 `exclude`。
+- **STEP 3 元数据极速剪枝**：先读编译期预生成的 `spring-autoconfigure-metadata.properties`，**连类都不加载就秒砍 70%+ 不满足条件的类**！
+- **STEP 4 精确退让**：对剩余配置类的 `@Bean` 逐个做 `@ConditionalOnMissingBean` 校验——容器里已有用户的就退让，没有才补齐默认实现。
+
+> 💡 **读码先记这一句**：启动时加 `--debug` 打印 `ConditionEvaluationReport`，任何自动配置生效或未生效的精确原因都会白纸黑字列出来。
+
+<!-- VISUAL:END boot-02-autoconfig -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
   A["@SpringBootApplication"] --> A1["@SpringBootConfiguration<br/>（= @Configuration）"]
@@ -63,6 +81,8 @@ flowchart TD
   D3 --> E["processImports → processConfigurationClass<br/>ConditionEvaluator 正式求值（PARSE_CONFIGURATION）"]
   E --> F["ConfigurationClassBeanDefinitionReader<br/>注册 @Bean 定义 → ConditionEvaluator（REGISTER_BEAN）"]
 ```
+
+</details>
 
 > **读图说明**：注意图的"上下分层"。上半部分是**准备清单**（哪些自动配置类值得一试），发生在 `DeferredImportSelectorGroupingHandler` 里，只依赖 `.imports` 文件、`spring.factories`、类路径和 `@AutoConfigure*` 元数据，**不创建任何 Bean**；下半部分才是**真正解析**每个自动配置类，此时 `@ConditionalOnMissingBean` 这类"依赖已有 Bean"的条件才第一次被求值。全链路都发生在 `refresh()` 的 `invokeBeanFactoryPostProcessors` 中，也就是 `01-启动原理` 里 `refreshContext` 那句之内。
 

@@ -62,6 +62,24 @@ try (InputStream inputStream = Resources.getResourceAsStream(resource)) {
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN mybatis-02-factory -->
+![图解：SqlSessionFactoryBuilder#build() XML 全局配置解析全顺序](../../assets/images/03-mybatis/02-sqlsessionfactory-build.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：4 个阶段还原 `XMLConfigBuilder#parseConfiguration` 严格按顺序解析 11 个 XML 节点并汇总到 `Configuration` 大管家的完整过程。
+
+- **先建容器与预注册**：`new Configuration()` 在构造时已预装所有常用基础类型别名与内置 `TypeHandler`。
+- **先读 `<properties>` 再读 `<settings>`**：保证后续所有节点都能使用 `${}` 变量替换，且通过 `MetaClass` 严格校验配置项拼写。
+- **装配扩展与环境**：按顺序装入 `<plugins>` 拦截器链、自定义 `<typeHandlers>` 与 `<environments>` 数据源。
+- **压轴解析 `<mappers>`**：将控制权交给 `XMLMapperBuilder` 解析全部 SQL 映射，最终吐出只读态 `DefaultSqlSessionFactory`。
+
+> 💡 **读码先记这一句**：`SqlSessionFactoryBuilder` 是用完即扔的工具人；真正贯穿 MyBatis 一生的是里面装满元数据的 `Configuration`！
+
+<!-- VISUAL:END mybatis-02-factory -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 sequenceDiagram
   autonumber
@@ -94,6 +112,8 @@ sequenceDiagram
   B->>B: build(Configuration) → new DefaultSqlSessionFactory(config)
   B-->>App: SqlSessionFactory
 ```
+
+</details>
 
 **读图说明**：
 

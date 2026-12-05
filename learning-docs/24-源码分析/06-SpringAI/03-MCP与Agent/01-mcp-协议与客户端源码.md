@@ -42,6 +42,22 @@ String answer = chatClient.prompt("帮我查一下昆明今天的天气")
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN ai-05-mcp -->
+![图解：MCP 协议与 Spring AI 客户端源码传送带](../../assets/images/06-ai/05-mcp-client-protocol.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：6 步时序图揭示 MCP 在 Spring AI 里的本质：它不是另起炉灶的新框架，而是一条把外部 MCP Server 工具无感翻译成标准 `ToolCallback[]` 的传送带！
+
+- **第 1~3 步（发现与防撞名）**：`McpClient` 经 `stdio` 或 `Streamable HTTP` 握手拉取 `tools/list`，`McpToolCallbackProvider` 自动加前缀防止多个 Server 工具重名，包装成标准 `ToolCallback[]`。
+- **第 4~6 步（调用与透传）**：大模型决定调工具时，`SyncMcpToolCallback` 携带 `_meta` 元数据发出 JSON-RPC `tools/call`，拿到结果回传给模型——整个过程对 `ChatClient` 与调用本地 `@Tool` 毫无差别！
+
+> 💡 **读码先记这一句**：有了 MCP，Java 业务系统无需自己写一堆 Python/Node 胶水代码，直接挂载现成 MCP Server 即可瞬间拥有外部生态工具能力！
+
+<!-- VISUAL:END ai-05-mcp -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart LR
     subgraph APP["你的应用"]
@@ -74,6 +90,8 @@ flowchart LR
     C2 --> META
     CL -- "tools/list tools/call" --> SRV
 ```
+
+</details>
 
 **读图说明**
 

@@ -29,6 +29,20 @@
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN cloud-13-tracing -->
+![图解：Boot 4 + Cloud 5.1 三层可观测架构 Observation → Tracing → OTel](../../assets/images/04-cloud/13-micrometer-tracing-otel.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：四层清晰链路帮你分清容易混淆的 Observation、Micrometer Tracing、W3C `traceparent` 与 OpenTelemetry 各自到底在干什么。
+
+- **统一埋点入口**：应用与 Spring 生态只面向 `ObservationRegistry` 埋点一次，同时产出 Prometheus 指标与分布式链路 Span！
+- **日志自动关联**：`TracingObservationHandler` 自动把 `traceId` 和 `spanId` 塞入日志 MDC，ELK/Loki 一搜 `traceId` 全链路日志立现。
+- **跨进程接力**：HTTP 和 MQ 出入站自动读写标准 W3C `traceparent` 请求头，最后由 OpenTelemetry SDK 按采样率异步 OTLP 上报至 Tempo/Jaeger。
+
+> 💡 **读码先记这一句**：异步线程池或 `CompletableFuture` 容易丢 `traceId`，务必用 `ContextExecutorService` 或 Micrometer `ContextSnapshot` 包装线程池！
+
+<!-- VISUAL:END cloud-13-tracing -->
+
+
 ### 1.1 三层的分工
 
 ```mermaid

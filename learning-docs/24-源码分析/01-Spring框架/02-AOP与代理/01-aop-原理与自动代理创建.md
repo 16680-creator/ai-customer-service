@@ -50,6 +50,21 @@ public class LogAspect {
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN spring-aop-01 -->
+![图解：Spring AOP 自动代理创建全链路 wrapIfNecessary()](../../assets/images/01-spring/06-aop-autoproxy-creation.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：Spring AOP 不是编译期改字节码，而是在 Bean 出厂前由 `AnnotationAwareAspectJAutoProxyCreator`（一个 BPP）拦截并“偷梁换柱”换成一个代理对象。
+
+- **STEP 1 激活**：`@EnableAspectJAutoProxy` 往容器注册 `AnnotationAwareAspectJAutoProxyCreator`，在 `refresh()` 第 6 步就位。
+- **STEP 2 收集切面**：把原生 `Advisor` Bean（如事务切面）和所有 `@Aspect` 类里的通知方法统一解析缓存为 `Advisor` 列表。
+- **STEP 3 切点匹配**：在 `postProcessAfterInitialization` 中先排除已提前代理的循环依赖 Bean，再用 `ClassFilter` 粗筛 + `MethodMatcher` 精筛，任意方法命中即入围。
+- **STEP 4 造代理替换**：把原始对象塞进 `SingletonTargetSource`，通过 `ProxyFactory` 生成 JDK 或 CGLIB 代理返回，最终存进一级缓存的是代理而非裸对象。
+
+> 💡 **读码先记这一句**：判断一个 Bean 会不会被代理，本质只看 `wrapIfNecessary` 里能否找到至少一个匹配它的 `Advisor`。
+
+<!-- VISUAL:END spring-aop-01 -->
+
+
 先看调用链全景，从"注解"到"代理对象"：
 
 ```mermaid

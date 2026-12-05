@@ -5,6 +5,19 @@
 
 ## 学习目标
 
+<!-- VISUAL:BEGIN sec-roadmap -->
+![图解：Spring Security 7.2 安全防线全景](../assets/images/05-security/00-spring-security-roadmap.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：Spring Security 7.2 已彻底告别旧版 `WebSecurityConfigurerAdapter` 与投票器，整套安全体系清晰地拆为「Web 过滤器链防线」与「AOP 方法级安全防线」两条线。
+
+- **Web 层防线（01）**：`DelegatingFilterProxy` → `FilterChainProxy` → 命中首条 `SecurityFilterChain`，在进入 `DispatcherServlet` 前完成认证（`ProviderManager`）与 URL 授权。
+- **方法级防线（02）**：基于 `spring-security-core` 内置的 AOP 代理拦截器（`@PreAuthorize`/`@PostAuthorize`），通过 SpEL 实现到单条业务数据级的精细权限校验。
+
+> 💡 **读码先记这一句**：记住边界：过滤器链层抛的 401/403 归 `ExceptionTranslationFilter` 管，方法级代理抛的 403 会进入 MVC 层！
+
+<!-- VISUAL:END sec-roadmap -->
+
+
 - 知道安全能力本质是 **一条 Servlet Filter 链**（`springSecurityFilterChain`）。
 - 能讲清 `AuthenticationManager` → `ProviderManager` → `AuthenticationProvider` 的认证流程。
 - 能说清 `AuthorizationFilter` 与 `@PreAuthorize`（方法级）分别在什么时候执行、谁先谁后。

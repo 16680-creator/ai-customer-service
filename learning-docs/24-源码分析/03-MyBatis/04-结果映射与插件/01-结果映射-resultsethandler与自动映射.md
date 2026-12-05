@@ -51,6 +51,23 @@
 
 ## 1. 整体地图（先图后码）
 
+<!-- VISUAL:BEGIN mybatis-08-resultset -->
+![图解：DefaultResultSetHandler 从 JDBC ResultSet 到对象树](../../assets/images/03-mybatis/08-resultsethandler-mapping.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：四阶段拆解数据库返回的一张二维表如何被组装成单个实体、集合，乃至一对多嵌套对象树。
+
+- **包装列元数据**：`ResultSetWrapper` 一次性读完列名与类型，区分已声明列和未声明列。
+- **造对象 + 双轨赋值**：先实例化目标壳，再跑自动映射（`mapUnderscoreToCamelCase` 下划线转驼峰在此生效）与显式 `ResultMap` 映射。
+- **一对多合并去重**：JOIN 返回多行相同主表记录时，靠 `<id>` 生成的 `rowKey` 在 `nestedResultObjects` 中命中同一父对象，不断追加子集合！
+
+> 💡 **读码先记这一句**：写 `<collection>` 一对多嵌套映射时务必显式声明 `<id>` 标签，并留意默认 `autoMappingBehavior=PARTIAL` 不会自动映射嵌套内部未写明的列。
+
+<!-- VISUAL:END mybatis-08-resultset -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
     A["PreparedStatementHandler#query"] --> B["ResultSetHandler#handleResultSets"]
@@ -72,6 +89,8 @@ flowchart TD
     M --> N
     N --> O["ResultHandler / List"]
 ```
+
+</details>
 
 **读图说明**：图里第一次分叉是"**有没有嵌套映射**"，它决定了"一行是否等于一个对象"这个根本假设——没有嵌套时一行一对象，走 `handleRowValuesForSimpleResultMap`；有嵌套时一行只是"父子对象的一个片段"，必须靠 `createRowKey` 把多行归并，走 `handleRowValuesForNestedResultMap`。第二次分叉是"**值从哪来**"，`applyAutomaticMappings`（猜）与 `applyPropertyMappings`（声明）都会写同一个 `MetaObject`，所以两者对同一属性的重复赋值会互相覆盖——这正是"字段名重复被覆盖"坑的根源。
 

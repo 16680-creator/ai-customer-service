@@ -29,6 +29,20 @@
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN cloud-12-seata -->
+![图解：Seata AT 模式两阶段全景——XID 透传、undo_log 与全局锁](../../assets/images/04-cloud/12-seata-at-two-phase.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：6 步交互时序图清晰拆解 TM、TC、RM 三大角色如何配合完成 AT 模式两阶段提交与补偿回滚，直观呈现“为何 AT 比传统 XA 吞吐高得多”。
+
+- **一阶段（第 1~4 步）**：TM 向 TC 申请 `XID` 并经 Feign 透传下游；各 RM 的 `DataSourceProxy` 在同一本地事务内写完业务数据 + **`undo_log` 前后镜像**，向 TC 拿到行级「全局锁」后**立刻提交本地事务释放 DB 锁**！
+- **二阶段提交（第 6 步）**：全局成功后 TC 异步通知各 RM 删除 `undo_log` 并释放全局锁，对主链路零耗时影响。
+- **二阶段回滚（第 6 步）**：任一分支失败，RM 先校验当前行与后镜像一致（防脏写覆盖），再依据前镜像生成反向 SQL 自动补偿！
+
+> 💡 **读码先记这一句**：落地 AT 模式三项检查：① 每个参与库都建了 `undo_log` 表吗；② 下游 Feign 正确透传了 `TX_XID` 吗；③ 读隔离是否理解默认读未提交（防脏读需 `SELECT FOR UPDATE`）？
+
+<!-- VISUAL:END cloud-12-seata -->
+
+
 ### 1.1 三大角色：TC / TM / RM
 
 ```mermaid

@@ -7,6 +7,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN cs-04-tcp -->
+![图解：TCP 三次握手（双队列）、四次挥手（TIME_WAIT 2MSL）与 40ms 卡顿](assets/images/04-tcp-handshake-timewait.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：一张时序图看穿压测与线上排查最常碰到的 TCP 谜题：为什么主动关连接的一方会堆满 `TIME_WAIT`、半连接/全连接队列满了怎么丢包，以及“Nagle + 延迟确认”如何凭空制造 40ms 延迟！
+
+- **三次握手与双队列**：服务端 `SYN_RCVD` 进**半连接队列**，`ACK` 到达转 `ESTABLISHED` 进**全连接队列（Accept Queue）**等待 Tomcat `accept()`；全连接队列太小或应用处理不过来时高并发直接丢包/超时！
+- **四次挥手与 `TIME_WAIT`**：**主动调用 `close()` 关闭连接的一方**在收到对方 `FIN` 并回完最后一个 `ACK` 后，必须进入 **`TIME_WAIT` 等待 `2MSL`（60 秒）**——防止最后 ACK 丢包重传 & 消除网络中残留迷途旧包！
+- **40ms 神秘卡顿配方**：发送端开 **Nagle 算法**（攒满 MSS 再发小包）+ 接收端开 **延迟确认**（等 40ms 捎带 ACK）→ 连发两小包写操作时互相死等 **40ms**！微服务 HTTP 框架务必开启 **`TCP_NODELAY = true`**！
+
+> 💡 **核心记忆点**：为什么微服务内调用必须用连接池（OkHttp/HttpClient/HikariCP）？不仅省掉每次三次握手 + TLS 耗时，更避免了客户端端口被海量 `TIME_WAIT` 占满耗尽（Cannot assign requested address）！
+
+<!-- VISUAL:END cs-04-tcp -->
+
+---
+
 ## 一、从压测现象说起
 
 [08-测试/05-性能压测实战-k6与JMeter](../08-测试/05-性能压测实战-k6与JMeter.md) §压测检查清单里写了一条："SSE 的连接堆积：流式会话压完确认连接真的关了（TIME_WAIT/服务端连接数），长连接泄漏会把下一轮压测污染成'慢在连接建立'"。

@@ -78,6 +78,23 @@ flowchart TD
 
 ## 1. 整体地图（先图后码）
 
+<!-- VISUAL:BEGIN mybatis-12-boot-auto -->
+![图解：MybatisAutoConfiguration (4.1.0) 自动装配全过程与排障点](../../assets/images/03-mybatis/12-mybatis-boot-autoconfiguration.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：三栏流程一眼看懂 `mybatis-spring-boot-starter` 生效的 3 个前提条件、自动收编插件/TypeHandler 的机制，以及没写 `@MapperScan` 时的兜底扫描逻辑。
+
+- **多数据源头号大坑**：类级注解 `@ConditionalOnSingleCandidate(DataSource.class)` 要求容器内**恰好只有一个**主数据源——配了主从双数据源又忘了加 `@Primary`，整个自动配置会直接静默跳过！
+- **零配置收编扩展**：只要把自定义 `Interceptor` 或 `TypeHandler` 注册为 Spring `@Component`，`MybatisAutoConfiguration` 构造器就会自动收集并挂到 `SqlSessionFactoryBean` 上。
+- **兜底扫 `@Mapper`**：没配 `@MapperScan` 时，`AutoConfiguredMapperScannerRegistrar` 只扫主启动类包及子包下打了 `@Mapper` 注解的接口。
+
+> 💡 **读码先记这一句**：遇到 `UserMapper Bean not found` 只查两点：① 启动类包路径覆盖了 Mapper 吗（或加了 `@MapperScan` 吗）；② 多数据源标 `@Primary` 了吗！
+
+<!-- VISUAL:END mybatis-12-boot-auto -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
     I["META-INF/spring/<br/>org.springframework.boot.autoconfigure.AutoConfiguration.imports"] --> A1["MybatisLanguageDriverAutoConfiguration"]
@@ -92,6 +109,8 @@ flowchart TD
     S2 --> M
     SFB --> M
 ```
+
+</details>
 
 **读图说明**：整个自动配置是"两条 Bean 支线 + 一条扫描支线"：`sqlSessionFactory` 与 `sqlSessionTemplate` 各有一个 `@ConditionalOnMissingBean` 缺口（你可以完全替换），扫描支线则被 `@ConditionalOnMissingBean` 保护在"用户没接管"的前提下。注意 `MybatisLanguageDriverAutoConfiguration` 在 `.imports` 里排在前面，`@AutoConfigureAfter` 也声明了它——因为语言驱动需要先注册到 `Configuration`。
 

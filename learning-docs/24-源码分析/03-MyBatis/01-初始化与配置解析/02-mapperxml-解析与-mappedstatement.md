@@ -41,6 +41,23 @@
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN mybatis-03-mapperxml -->
+![图解：Mapper XML 如何被拆解为 MappedStatement 与两类 SqlSource](../../assets/images/03-mybatis/03-mapperxml-mappedstatement.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：三阶段拆解 Mapper XML 如何被编译成可 O(1) 查找的 `MappedStatement`，重点标出影响运行期性能与安全性的 `DynamicSqlSource` vs `RawSqlSource` 分水岭。
+
+- **阶段一（命名空间资源）**：解析 `<cache>`、`<resultMap>` 与可复用 `<sql>` 片段（支持乱序依赖延迟解析）。
+- **阶段二（动态 vs 静态分水岭）**：只要 SQL 含 `<if>/<where>/<foreach>` 或 `${}`，就封装为每次运行现拼的 `DynamicSqlSource`；否则启动期直接预编译成 `RawSqlSource`（零运行拼接开销）！
+- **阶段三（归档与接口绑定）**：以 `namespace.id` 存入 `Configuration#mappedStatements`，并自动绑定同名 Java Mapper 接口。
+
+> 💡 **读码先记这一句**：安全红线：`${}` 是运行期字符串直拼（极易 SQL 注入），`#{}` 会被替换成 JDBC `?` 预编译占位符！
+
+<!-- VISUAL:END mybatis-03-mapperxml -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
   A["XMLConfigBuilder#mappersElement"] --> B["XMLMapperBuilder#parse"]
@@ -65,6 +82,8 @@ flowchart TD
   K --> L["configuration.addMappedStatement（StrictMap）"]
   B --> M["bindMapperForNamespace → addMapper"]
 ```
+
+</details>
 
 **读图说明**：
 

@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN ms-02-cloud-arch -->
+![图解：ai-customer-service 微服务全景架构](assets/images/02-springcloud-panorama.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：一张全局架构图看懂本项目 11 个运行中服务如何各司其职：唯一入口网关、AI 客服检索线、电商交易线以及共享基础设施层。
+
+- **唯一流量入口**：`ai-cs-gateway`（:8080）负责 JWT 验签、限流、CORS 与路由转发，下游微服务只信任网关透传的 `X-User-Id`。
+- **AI 客服线**：`chat`（:8083）编排对话/RAG/Agent，通过 Feign 调用 `search`、`order`、`product`、`message`、`notify`。
+- **电商交易线**：`order`（:8087）串联 `product`（扣库存）与 `pay`（四渠道支付），经 RocketMQ 异步驱动通知与工单。
+
+> 💡 **核心记忆点**：微服务拆分的黄金原则：按业务域高内聚拆服务（独立库/独立部署），通过网关聚合对外、通过 Feign/MQ 协作对内。
+
+<!-- VISUAL:END ms-02-cloud-arch -->
+
+---
+
 ## 一、为什么需要微服务？
 
 ### 单体 vs 微服务

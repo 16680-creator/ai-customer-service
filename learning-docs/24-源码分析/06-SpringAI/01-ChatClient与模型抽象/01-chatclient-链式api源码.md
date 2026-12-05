@@ -35,6 +35,23 @@ String answer = chatClient.prompt()
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN ai-01-chatclient -->
+![图解：ChatClient 链式调用全链路](../../assets/images/06-ai/01-chatclient-fluent-api.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：4 步流水线揭开 `.prompt().system().user().advisors().call()` 的全部执行细节：前两步只拼请求对象，第三步走 Advisor 增强，链尾才真正调大模型！
+
+- **STEP 1~2 拼装冻结**：流式 API 收集默认配置与单次参数，通过 `StTemplateRenderer` 渲染占位变量，产出不可变 `ChatClientRequest`（携带供各 Advisor 通信的 `context` Map）。
+- **STEP 3 穿过 Advisor 链**：同步 `.call()` 走 `CallAdvisorChain`，流式 `.stream()` 走 `StreamAdvisorChain`，按 `getOrder()` 从外到内逐层增强。
+- **STEP 4 链尾发包**：内置 `ChatModelCallAdvisor`（`LOWEST_PRECEDENCE`）调用具体 `ChatModel`（OpenAI / DeepSeek 等），拿到结果按需用 `.entity()` 自动转强类型 Java 对象！
+
+> 💡 **读码先记这一句**：`ChatClient` 是面向业务的高层门面，`ChatModel` 是屏蔽不同厂商协议差异的底层驱动——永远优先在业务层用 `ChatClient`！
+
+<!-- VISUAL:END ai-01-chatclient -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -63,6 +80,8 @@ sequenceDiagram
     Chain-->>Spec: ChatClientResponse
     Spec-->>App: String
 ```
+
+</details>
 
 **读图说明**
 

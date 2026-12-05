@@ -5,6 +5,21 @@
 
 ## 学习目标
 
+<!-- VISUAL:BEGIN cloud-roadmap -->
+![图解：Spring Cloud 5.1 / Alibaba 微服务治理全景](../assets/images/04-cloud/00-springcloud-roadmap.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：15 篇 Spring Cloud 源码文档按「版本与注册 → 调用与网关 → 配置与容错 → 分布式事务、追踪与排障」四大列排开，帮你把零散组件串成一条完整的微服务治理主线。
+
+- **服务上线与感知（01~02）**：BOM 版本矩阵对齐 + Nacos 3.3 gRPC 注册与三层发现缓存。
+- **流量路由与调用（03~04）**：LoadBalancer 轮询/最少连接 + OpenFeign 动态代理 + Gateway 5 断言与 Redis 令牌桶限流。
+- **热配置与防雪崩（05~06）**：ConfigData 替代旧 bootstrap、`@RefreshScope` 代理懒重建、Resilience4j 与 Sentinel Slot 责任链。
+- **一致性与实战闭环（07~08）**：Seata AT 全局锁与 `undo_log`、Observation/OTel 三层链路追踪、Dubbo 共存以及 8 类故障速查手册。
+
+> 💡 **读码先记这一句**：读微服务源码切忌孤立看单个组件——把一次请求从 Gateway → Nacos/LB → Feign → Sentinel → Seata 的穿行链路连起来看，瞬间豁然开朗！
+
+<!-- VISUAL:END cloud-roadmap -->
+
+
 - 知道服务注册本质是"`ServiceInstance`（实例元数据：host/port/metadata）写入注册中心 + 本地缓存定期拉取"。
 - 能讲清 `@FeignClient` 接口是如何变成一个能发 HTTP 的代理对象的（`FeignClientFactoryBean#getObject`）。
 - 能说清 Gateway 的路由匹配与过滤器链（`RoutePredicateHandlerMapping` → `FilteringWebHandler`）。

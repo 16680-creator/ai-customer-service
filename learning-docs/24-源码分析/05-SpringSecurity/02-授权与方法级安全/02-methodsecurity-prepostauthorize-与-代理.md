@@ -50,6 +50,20 @@ public @interface PreAuthorize {
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN sec-04-method -->
+![图解：@PreAuthorize / @PostAuthorize 方法级安全 AOP 代理拦截链](../../assets/images/05-security/04-method-security-preauthorize.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：洋葱图明确划清界限：方法级安全完全是 Spring AOP 代理 + SpEL 求值，位于 `spring-security-core`，不走 Servlet 过滤器！
+
+- **前置拦截 `@PreAuthorize` / `@PreFilter`**：方法执行前用 SpEL 结合入参 `#orderId` 与当前用户做权限裁决或过滤集合入参，不通过直接拦在门外。
+- **后置校验 `@PostAuthorize` / `@PostFilter`**：先查出结果 `returnObject`，再校验该条数据归属权（实现行级数据隔离），不通过立即抛 403 阻止返回！
+- **与 AOP 同源同坑**：同类 `this` 自调用、`private`/`final` 方法都会绕过代理导致 `@PreAuthorize` 静默失效！
+
+> 💡 **读码先记这一句**：在 `@RestControllerAdvice` 写全局兜底 `@ExceptionHandler(Exception.class)` 时，务必显式放行或单独处理 `AccessDeniedException`，别把它吞成 500！
+
+<!-- VISUAL:END sec-04-method -->
+
+
 ### 1.1 一张图：从注解到"允许/拒绝"
 
 ```mermaid

@@ -36,6 +36,23 @@ Boot 3.4 起推荐 `@MockitoBean`（`org.springframework.test.context.bean.overr
 
 ## 1. 全局地图：测试的四个阶段
 
+<!-- VISUAL:BEGIN boot-09-test-slices -->
+![图解：Spring Boot 测试金字塔——纯单测 vs 切片测试 vs 全量集成测试](../../assets/images/02-boot/09-springboot-test-slices.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：三栏金字塔图清晰对比三种测试形态的底层容器启动范围与速度差异，帮你为不同测试目标选对工具。
+
+- **纯 Mockito 单测**：零容器启动、毫秒级，负责覆盖 70% 以上的核心 Service 逻辑与边界分支。
+- **切片测试（`@WebMvcTest` 等）**：通过专属 `TypeExcludeFilter` 屏蔽无关业务 Bean，仅加载单层组件 + 对应自动配置，速度比全量启动快 5~10 倍！
+- **`@SpringBootTest` 全量集成**：由 `SpringBootTestContextBootstrapper` 向上搜 `@SpringBootConfiguration` 拉起完整上下文，适合端到端验证。
+
+> 💡 **读码先记这一句**：不要所有测试类都无脑贴 `@SpringBootTest`——能纯 Mockito 就不切片，能切片就不全量启容器！
+
+<!-- VISUAL:END boot-09-test-slices -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
     subgraph JUNIT["① JUnit 5 启动"]
@@ -75,6 +92,8 @@ flowchart TD
 
     SLICE -.-> B3
 ```
+
+</details>
 
 **读图说明**
 

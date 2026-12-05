@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN ms-05-springdoc -->
+![图解：SpringDoc OpenAPI 3 与网关聚合文档访问链路](assets/images/05-springdoc-openapi.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：用一张三步流程看清 SpringDoc 如何零侵入扫描代码生成 `/v3/api-docs`，以及如何在 Gateway `:8080/swagger-ui.html` 一站式聚合调试所有 10 个微服务。
+
+- **微服务侧零配置生成**：引入 `springdoc-openapi-starter-webmvc-ui`，用 `@Tag` / `@Operation` / `@Schema` 描述接口，自动暴露 `/v3/api-docs`。
+- **网关统一聚合**：`ai-cs-gateway` 聚合各个服务的 OpenAPI JSON 端点，开发者只需打开一个 `http://localhost:8080/swagger-ui.html` 即可切换调试全部服务！
+- **生产安全提示**：上线生产环境务必通过配置禁用 Swagger UI，避免暴露内部接口清单。
+
+> 💡 **核心记忆点**：Swagger UI 调试需要鉴权的接口时，点右上角 `Authorize` 填一次 JWT Token，全站接口即可一键带 Token 联调！
+
+<!-- VISUAL:END ms-05-springdoc -->
+
+---
+
 ## 一、什么是 OpenAPI？
 
 ```

@@ -39,6 +39,23 @@ public class MyAppProperties {
 
 ## 1. 全局地图：一次绑定经过哪些站
 
+<!-- VISUAL:BEGIN boot-06-configprops -->
+![图解：@ConfigurationProperties 属性绑定全链路](../../assets/images/02-boot/06-configuration-properties-binder.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：4 步流水线拆解 `@ConfigurationProperties` 如何在初始化前被 BPP 拦截，完成宽松名字匹配、Java Record 构造绑定与 JSR-303 校验。
+
+- **拦截与归一化**：`ConfigurationPropertiesBindingPostProcessor` 在初始化前调用 `Binder`，自动把 `my-prop`、`myProp`、`MY_PROP` 归一化为等价名称。
+- **双绑定策略**：Java `record` 或不可变构造类走 `ValueObjectBinder`（实例化期直接注入 `final` 字段）；传统 POJO 走 `JavaBeanBinder` 调 setter 递归绑定集合/嵌套类。
+- **快速失败校验**：叠加 `@Validated` 后由 `ValidationBindHandler` 在启动期即校验必填项与取值范围，杜绝带病上线。
+
+> 💡 **读码先记这一句**：零散读一两个简单值用 `@Value`；成组业务配置一律用 `@ConfigurationProperties` + `record` + `@Validated`。
+
+<!-- VISUAL:END boot-06-configprops -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
     A["@ConfigurationProperties 类被注册为 bean"] --> B["refresh() 中 getBean() 创建实例"]
@@ -60,6 +77,8 @@ flowchart TD
     O --> P
     P --> Q["绑定结果写回 bean，进入初始化阶段"]
 ```
+
+</details>
 
 **读图说明**
 

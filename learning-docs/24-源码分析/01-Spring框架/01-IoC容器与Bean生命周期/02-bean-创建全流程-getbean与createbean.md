@@ -41,6 +41,21 @@ ctx.getBeanFactory().containsSingleton("late")   // true   ← 真的下锅了
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN spring-ioc-02 -->
+![图解：getBean() → createBean() → doCreateBean() 完整生命周期](../../assets/images/01-spring/02-bean-lifecycle-createbean.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：一次 `getBean()` 并不是简单 `new` 一个对象，而是走完「查缓存快路径 → 反射造空壳 → 塞三级缓存 → 属性注入 → 初始化与 AOP 包装 → 入一级缓存」四个阶段共 15 个关键动作。
+
+- **阶段一（1~4 步）快查与分流**：先剥 `&` 转别名，命中成品单例直接返回；未命中则按 `Singleton`/`Prototype` 分流并先处理 `depends-on`。
+- **阶段二（5~8 步）实例化造空壳**：`createBeanInstance` 推断构造器反射造出原始空壳对象，立即通过 `addSingletonFactory` 往三级缓存留一个早期暴露工厂。
+- **阶段三（9~12 步）注属性 + 初始化**：`populateBean` 注入 `@Autowired` → 依次执行 `Aware`、`@PostConstruct`、`afterPropertiesSet` → 最后在 **`postProcessAfterInitialization` 生成 AOP 代理**！
+- **阶段四（13~15 步）校验入池**：核对早期暴露引用一致性、登记 `@PreDestroy` 销毁回调、正式迁入一级缓存 `singletonObjects`。
+
+> 💡 **读码先记这一句**：千万别把 `Instantiation`（造空壳）和 `Initialization`（初始化）混为一谈：依赖注入夹在两者中间，AOP 代理默认在初始化之后！
+
+<!-- VISUAL:END spring-ioc-02 -->
+
+
 ### 1.1 一次 getBean 的全景图
 
 ```mermaid

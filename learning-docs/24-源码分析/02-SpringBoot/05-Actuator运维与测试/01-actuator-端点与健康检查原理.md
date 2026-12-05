@@ -40,6 +40,23 @@ Boot 2.0 之后默认 `management.endpoint.health.show-details=never`。想看�
 
 ## 1. 全局地图：端点定义、发现、暴露三层
 
+<!-- VISUAL:BEGIN boot-08-actuator -->
+![图解：Actuator 一套抽象多端暴露模型与 /actuator/health 聚合树](../../assets/images/02-boot/08-actuator-endpoint-health.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：三层全景图展示 Actuator 如何做到“写一次 `@Endpoint`，同时支持 MVC / WebFlux / JMX 三种通道暴露”，以及 `/actuator/health` 如何按状态树聚合支撑 K8s 探针。
+
+- **协议无关抽象**：`EndpointDiscoverer` 扫描 `@Endpoint` + `@ReadOperation`/`@WriteOperation` 构造统一端点模型，再经 `ExposureFilter` 白名单过滤。
+- **三端适配暴露**：MVC、WebFlux、JMX 各自通过独立子发现器把同一套端点映射为 HTTP 路由或 JMX MBean。
+- **健康检查与探针**：递归汇总 `HealthContributor` 树（DB / Redis / 磁盘 / 自定义），按 `DOWN > OUT_OF_SERVICE > UP` 得出总状态，并拆出 K8s 专属 `liveness` 与 `readiness` 分组。
+
+> 💡 **读码先记这一句**：生产务必收口暴露白名单（只开 `health`/`prometheus`），并通过 `management.server.port` 隔离到内网运维端口。
+
+<!-- VISUAL:END boot-08-actuator -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
     subgraph DEF["① 端点定义（开发者写的）"]
@@ -79,6 +96,8 @@ flowchart TD
     A4 -.-> H2
     H4 -.-> E4
 ```
+
+</details>
 
 **读图说明**
 

@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN fe-12-ssr-nuxt -->
+![图解：CSR（SPA）vs SSR 同构渲染 vs SSG 静态生成决策对比](assets/images/12-nuxt-ssr-csr.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：为什么像管理后台用纯 Vite SPA 就够，而官网/商城首页却需要 Nuxt/Next SSR？一张图对比请求时序、SEO 抓取与 BFF 聚合差异！
+
+- **SPA（CSR）两大短板**：首屏浏览器先收到空 `<div id="app"></div>` 必须等 JS 下载执行完才有字（白屏慢），且部分爬虫抓不到完整正文（SEO 差）。
+- **SSR 同构渲染**：用户请求先打到 Node 服务器（如 Nuxt 3），服务器先调 Java API 拿到数据把完整 HTML 拼出来吐给浏览器（首屏秒开 + 完美 SEO），浏览器再激活事件绑定（**Hydration 注水**）无缝接管为 SPA！
+- **BFF（Backend For Frontend）**：Nuxt 自带的 `server/api/` 可在服务端一次并行聚合多个 Java 微服务接口并裁剪多余字段，减少移动端网络往返！
+
+> 💡 **核心记忆点**：技术选型铁律：**需要登录才能进的中后台管理系统（如本项目客服后台）无脑选纯 Vite SPA**（免运维 Node 服务端、部署极简）；面向公网流量的官网/博客/电商活动页再上 SSR/SSG！
+
+<!-- VISUAL:END fe-12-ssr-nuxt -->
+
+---
+
 ## 一、为什么需要 SSR：SPA 的两大短板
 
 ### 1.1 短板一：首屏白屏（FCP 慢）

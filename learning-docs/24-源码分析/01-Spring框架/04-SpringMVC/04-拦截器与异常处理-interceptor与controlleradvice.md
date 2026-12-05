@@ -53,6 +53,20 @@ public class GlobalExceptionHandler {
 
 ## 1. 整体地图（先图后码）
 
+<!-- VISUAL:BEGIN spring-mvc-04 -->
+![图解：HandlerInterceptor 三阶段坐标与 @ControllerAdvice 异常捕获链](../../assets/images/01-spring/16-interceptor-and-controlleradvice.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：用洋葱嵌套图把多个拦截器的正逆序执行规则，以及异常发生时“跳过 `postHandle` → 进异常解析链 → 必跑 `afterCompletion`”的精确坐标画得明明白白。
+
+- **双拦截器规律**：`I1.preHandle → I2.preHandle → Controller → I2.postHandle → I1.postHandle → 渲染 → I2.afterCompletion → I1.afterCompletion`。
+- **半路拦截规律**：若 `I2.preHandle` 返回 `false`，只对已经返回过 `true` 的 `I1` 执行 `afterCompletion`，`I2` 自己和所有 `postHandle` 都不跑！
+- **异常捕获顺序**：Controller 抛异常时跳过所有 `postHandle`，先交给 `ExceptionHandlerExceptionResolver`（按“当前 Controller 优先、继承树最浅优先”匹配 `@ExceptionHandler`）。
+
+> 💡 **读码先记这一句**：凡是在 Servlet `Filter` 中抛出的异常（如 Spring Security 过滤器），还没进入 `DispatcherServlet`，因此 `@RestControllerAdvice` 抓不到！
+
+<!-- VISUAL:END spring-mvc-04 -->
+
+
 ### 1.1 拦截器在 `doDispatch` 里的三个坐标
 
 ```mermaid

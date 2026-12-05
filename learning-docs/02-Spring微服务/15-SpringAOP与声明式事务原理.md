@@ -12,6 +12,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN ms-15-aop-tx -->
+![图解：从本项目 IdempotentAspect 与 OrderCreateTxService 看透 Spring AOP 与事务](assets/images/15-aop-tx-project-practice.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：用本项目里最真实的两个切面（`@Idempotent` 与 `@Transactional`）作教材，把“代理对象包装 → 拦截器执行 → 事务绑定 ThreadLocal → 同类自调用失效”一次讲透！
+
+- **四个核心名词一秒分清**：`Aspect`（切面类）= `Pointcut`（切哪：如 `@annotation(Idempotent)`）+ `Advice`（干啥：`@Around` 抢锁放行）；织入产出的新外壳叫 `Proxy`。
+- **`@Transactional` 只是官方内置的一个 AOP 切面**：方法前借数据库连接关 `autoCommit` 塞进 `ThreadLocal`，方法内所有 SQL 共用，抛 `RuntimeException` 回滚，否则提交。
+- **本项目真实踩坑修复**：早先 `OrderServiceImpl#createOrder` 在无事务外层调本类 `@Transactional` 方法导致失效（提交记录 `d70af2d`），拆出独立 `OrderCreateTxService` 彻底根治！
+
+> 💡 **核心记忆点**：全仓四大注解（`@Transactional`、`@Async`、`@Cacheable`、`@Idempotent`）底层全是 **Spring AOP 代理**——避坑规则完全通用：必须 `public` 且跨 Bean 调用！
+
+<!-- VISUAL:END ms-15-aop-tx -->
+
+---
+
 ## ⚡ 30 秒速记卡（先背这个，再往下看推导）
 
 ```text

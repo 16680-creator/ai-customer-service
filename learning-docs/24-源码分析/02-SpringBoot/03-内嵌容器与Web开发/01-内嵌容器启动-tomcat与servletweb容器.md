@@ -43,6 +43,23 @@ Started DemoApplication in 1.532 seconds (process running for 1.874)
 
 ## 1. 地图：内嵌容器的四层结构
 
+<!-- VISUAL:BEGIN boot-04-tomcat -->
+![图解：内嵌 Tomcat 启动全链路 onRefresh() → finishRefresh()](../../assets/images/02-boot/04-embedded-tomcat-startup.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：内嵌 Tomcat 不是一口气把端口打开的，而是巧妙拆成“第 9 步造容器挂 Servlet，第 11 步造完业务 Bean，第 12 步才开 8080 端口”两阶段！
+
+- **STEP 1 准备工厂**：在 Boot 4.2 独立模块 `spring-boot-tomcat` 中装配 `TomcatServletWebServerFactory` 并应用 `server.*` 定制器。
+- **STEP 2 `onRefresh()` 建容器**：在 `refresh()` 第 9 步创建 Tomcat 骨架，并回调 `selfInitialize()` 把 `DispatcherServlet` 和所有 Filter 注册进 `ServletContext`，此时压着暂不对外放流量。
+- **STEP 3~4 业务就绪后再开端口**：第 11 步把全部 Controller/Service 实例化完毕后，第 12 步 `finishRefresh()` 才真正激活 Connector 开放端口，并启一条非守护等待线程保活 JVM！
+
+> 💡 **读码先记这一句**：如果启动卡在业务 Bean 初始化阶段，8080 端口是故意拒绝连接的——这是两阶段启动在保护你的系统不接收半成品流量。
+
+<!-- VISUAL:END boot-04-tomcat -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
     subgraph Spring["Spring 容器生命周期（无 Web 知识）"]
@@ -62,6 +79,8 @@ flowchart TD
     S6 --> M["ServletContextInitializerBeans<br/>→ DispatcherServlet 等注册"]
     M -->|"由 WebApplicationContextInitializer 触发"| S2
 ```
+
+</details>
 
 **读图说明**：
 

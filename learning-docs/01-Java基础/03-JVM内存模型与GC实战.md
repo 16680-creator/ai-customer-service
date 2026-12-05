@@ -6,6 +6,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN java-03-jvm -->
+![图解：JVM 运行时数据区、对象晋升路径与 G1 GC 实战](assets/images/01-jvm-memory-gc.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：上半部看懂线程私有区（栈/PC）与线程共享区（堆/元空间）的划分，下半部顺着「Eden → Survivor → 老年代」跟踪对象一生及 OOM 排查顺序。
+
+- **线程私有 vs 共享**：虚拟机栈存栈帧与局部变量（爆了报 `StackOverflowError`）；堆存所有对象实例（爆了报 `OutOfMemoryError: Java heap space`）；方法区（JDK 8+ 为堆外内存 **Metaspace**）存类元信息。
+- **对象分配与晋升**：新对象优先入 **Eden**（TLAB 线程本地分配加速），大对象直接进老年代；每熬过一次 Minor GC 年龄 +1，默认到 **15** 晋升老年代。
+- **G1 GC（JDK 17 默认）**：把堆切为等大 Region 取消物理连续分代，通过 SATB 与记忆集实现可预测停顿时间（`-XX:MaxGCPauseMillis`）。
+
+> 💡 **核心记忆点**：线上内存飙高排查五连招：`jps` 找 PID → `jstat -gcutil` 看各区与 FGC 频率 → `jmap -dump` 抓堆快照 → MAT 分析 Dominator Tree 找 GC Root 泄露链！
+
+<!-- VISUAL:END java-03-jvm -->
+
+---
+
 ## 一、运行时数据区
 
 ```

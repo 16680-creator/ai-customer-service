@@ -8,6 +8,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN ms-readme -->
+![图解：02-Spring微服务 全模块 18 篇实战地图](assets/images/00-microservice-roadmap.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：围绕本项目真实微服务架构展开，从 Spring Boot / Cloud 基础底座、网关与分布式事务，一路深入到支付回调、幂等治理、Spring 原理与面试追问链。
+
+- **入门主线（01~05）**：Spring Boot 分层与统一返回、Cloud 全景、Nacos 注册配置、Gateway 网关限流鉴权、SpringDoc 文档聚合。
+- **交易与一致性实战（06~14）**：Seata AT、Feign 统一与 XID 透传、熔断降级、Cache 与领域事件、自定义 Starter、STOMP 实时通知、订单状态机、支付回调对账与 `@Idempotent` 幂等。
+- **底层原理与面试冲刺（15~18）**：面向本项目真实代码的 AOP/事务、IoC 生命周期、MVC 九站旅程，以及四层答题法与高频追问链！
+
+> 💡 **核心记忆点**：结合本项目代码读这一章效果最好：每篇图解里的类名都能在 `ai-cs-gateway`、`ai-cs-order`、`ai-cs-pay`、`ai-cs-common` 里直接找到！
+
+<!-- VISUAL:END ms-readme -->
+
+---
+
 ## 一、文档地图
 
 ### A. 入门与架构（01~05）

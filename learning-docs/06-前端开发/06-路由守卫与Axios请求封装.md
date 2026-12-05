@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN fe-06-router-axios -->
+![图解：路由守卫 + Axios 拦截器 + 网关 AuthFilter 前后端完整鉴权链](assets/images/06-router-axios-auth.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：6 步交互时序图把前端 `router/index.js`、`api/index.js` 与后端 `AuthFilter` 严丝合缝地接在一起：未登录拦截、自动携 Token、统一拆 `Result.data` 以及 401 踢回登录页！
+
+- **Axios 请求拦截器**：统一从状态库/存储读取 JWT Token 写入 `Authorization: Bearer <token>`（像极了后端 Feign 的 `RequestInterceptor`）。
+- **Axios 响应拦截器**：遇到后端 `code !== 200` 统一弹 `ElMessage.error` 并 `Promise.reject`；遇到 **HTTP 401** 自动清空本地凭证并跳回 `/login?redirect=...`！
+- **路由守卫 `router.beforeEach`**：跳转任何需要登录的页面前，先检查 `isAuthenticated()`——未登录直接拦在前端不发无谓请求，已登录访问 `/login` 自动导回首页！
+
+> 💡 **核心记忆点**：前端路由守卫只是“体验防线”（防君子不防小人，F12 可改 JS）；**真正的安全防线永远在后端网关 `AuthFilter` 的 JWT 验签**！
+
+<!-- VISUAL:END fe-06-router-axios -->
+
+---
+
 ## 一、为什么需要这两层封装？
 
 ```

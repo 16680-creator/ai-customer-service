@@ -27,6 +27,20 @@
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN cloud-10-r4j -->
+![图解：Resilience4j 容错装饰器链与熔断器三态机](../../assets/images/04-cloud/10-circuitbreaker-resilience4j.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：洋葱图展示 Resilience4j 怎么把 Retry、CircuitBreaker、Bulkhead、TimeLimiter 四道防线按正确顺序套在远程调用外面，并厘清熔断器三态切换逻辑。
+
+- **顺序决定成败**：`TimeLimiter` 必须在 `CircuitBreaker` **内层**，超时抛出的 `TimeoutException` 才会被熔断器统计为失败并触发断电保护！
+- **熔断三态机**：`CLOSED` 正常统计 → 失败率/慢调用率超标切 **`OPEN`** 快速失败保护下游 → 冷却时间到切 **`HALF_OPEN`** 放少量探针决定恢复或继续断开。
+- **舱壁隔离**：为不同下游划分独立并发槽位，避免一个慢下游拖死整台服务的线程池。
+
+> 💡 **读码先记这一句**：写接口（如下单/扣款）绝不可盲目开启外层 `Retry`——超时往往意味着下游已执行成功，盲目重试会引发重复下单！
+
+<!-- VISUAL:END cloud-10-r4j -->
+
+
 ### 1.1 类型关系
 
 ```mermaid

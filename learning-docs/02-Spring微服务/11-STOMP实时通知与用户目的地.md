@@ -9,6 +9,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN ms-11-stomp -->
+![图解：STOMP over WebSocket 鉴权与定向用户推送链路](assets/images/11-stomp-websocket-notify.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：6 步交互时序图彻底分清“裸 WebSocket”与“STOMP 协议”的差别，看懂服务端如何在握手 CONNECT 阶段验真 JWT、并安全地将转人工通知推送给指定用户！
+
+- **为什么升级 STOMP**：裸 WebSocket 只有原始文本帧，需自己手写路由、心跳与广播逻辑；STOMP 为其补上了类似 HTTP 的帧格式、`destination` 主题订阅与心博机制。
+- **安全红线（CONNECT 鉴权）**：绝不信任前端在 URL query 传来的 `?userId=123`（极易越权偷听他人通知！），必须在 `StompConnectAuthInterceptor` 校验 JWT 后绑定可信 `Principal`！
+- **用户定向推送**：前端订阅 `/user/queue/notify`，服务端调用 `convertAndSendToUser(userId, "/queue/notify", dto)`，由 `UserDestinationMessageHandler` 自动路由到该用户的专属会话通道！
+
+> 💡 **核心记忆点**：千万别把全员广播主题 `/topic/...` 与个人私有队列 `/user/queue/...` 混用——私人订单通知与客服转人工消息必须走定向用户队列！
+
+<!-- VISUAL:END ms-11-stomp -->
+
+---
+
 ## 一、先理解：为什么需要实时通知
 
 普通 HTTP 是“客户端发起请求，服务端返回响应”：

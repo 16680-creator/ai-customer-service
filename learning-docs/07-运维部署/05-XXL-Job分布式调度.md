@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN ops-05-xxljob -->
+![图解：XXL-Job Admin + Executor 架构与订单超时关单三重保障](assets/images/05-xxljob-order-timeout.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：为什么集群部署 3 台 `ai-cs-order` 时不能直接用 `@Scheduled`（会重复关单跑 3 遍）？图中拆解 XXL-Job 中心化调度机制以及本项目订单超时关单的“三重保障”！
+
+- **`@Scheduled` 的集群痛点**：多副本同时触发、无可视化管理界面、失败无法在控制台一键重跑、单机过载无法分片。
+- **XXL-Job 双向解耦架构**：**Admin 调度中心**（管 Cron 触发、路由策略、失败告警、控制台）与 **Executor 执行器**（内嵌在 `ai-cs-order` 里，只写 `@XxlJob` 业务代码）。
+- **本项目关单三重保障**：① RocketMQ 30min 延迟消息（主力准时） → ② 本地兜底轮询 → ③ **XXL-Job 定时扫描超时未支付订单**（防 MQ 丢失的终极兜底！）。
+
+> 💡 **核心记忆点**：使用分布式定时任务务必保证任务方法本身是**幂等的**（如状态机 CAS 条件更新 `WHERE status=WAIT_PAY`），即使网络抖动触发重试也绝不出错！
+
+<!-- VISUAL:END ops-05-xxljob -->
+
+---
+
 ## 零、先定位：业务全景——订单超时关单的"三重保障"
 
 ```

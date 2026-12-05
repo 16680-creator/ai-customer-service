@@ -26,6 +26,19 @@
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN cloud-14-dubbo -->
+![图解：Dubbo 3.3 vs Spring Cloud 5.1 对比与同进程共存避坑](../../assets/images/04-cloud/14-dubbo-vs-springcloud.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：左右双栏把 Dubbo 与 Spring Cloud 的协议性能、契约粒度、注册模型差异一眼摊开，并标明同进程混用必须踩稳的 3 个坑。
+
+- **定位互补而非互斥**：Dubbo 强在内网高频强类型二进制 RPC（Triple 协议 + 丰富集群容错）；Spring Cloud 强在网关/配置/跨语言 HTTP 生态。
+- **同进程共存三大注意点**：① Tomcat HTTP 端口与 Dubbo RPC 端口严格分离；② 统一开启 Dubbo 3 应用级服务发现对齐 Nacos；③ 做好 HTTP Header 与 Dubbo `RpcContext` 的上下文双向透传！
+
+> 💡 **读码先记这一句**：选型不用非此即彼：对外开放与跨语言聚合用 Spring Cloud，内网超高 QPS 核心交易用 Dubbo Triple！
+
+<!-- VISUAL:END cloud-14-dubbo -->
+
+
 ### 1.1 两条调用路线
 
 ```mermaid

@@ -5,6 +5,20 @@
 
 ## 学习目标
 
+<!-- VISUAL:BEGIN mybatis-roadmap -->
+![图解：MyBatis 3.6 源码全景地图](../assets/images/03-mybatis/00-mybatis-roadmap.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：MyBatis 源码结构非常工整：先在启动期把 XML 和注解全部解析进 `Configuration`，再在运行期靠四大核心对象和七大组件完成每一次数据库交互。
+
+- **启动期（00~01）**：全局只执行一次，产出 `Configuration` 和每条 SQL 的不可变档案 `MappedStatement`。
+- **运行期主链（02~03）**：`MapperProxy` → `DefaultSqlSession` → `Executor`（一/二级缓存）→ `SqlNode` 树拼出 `BoundSql` → `ParameterHandler` + `TypeHandler` 绑参。
+- **结果、扩展与集成（04~05）**：`ResultSetHandler` 组装结果与嵌套去重、`Interceptor` 四层代理插件、二级缓存坑位以及 `mybatis-spring` 事务同步集成。
+
+> 💡 **读码先记这一句**：顺着「启动建档案 → 运行查档案 → 拼 SQL 绑参 → 查库组装结果」这条线读，12 篇文章一气呵成。
+
+<!-- VISUAL:END mybatis-roadmap -->
+
+
 - 知道 `Configuration`（MyBatis 的全局配置：`MappedStatement` 注册表、类型处理器、插件链都在这里）是"框架的内存数据库结构"。
 - 能逐层讲 `SqlSession` → `Executor` → `StatementHandler` → `ParameterHandler` / `ResultSetHandler` 的职责边界。
 - 能写一个插件并说清它能拦截哪 4 个点、为什么不能拦截 `ResultSet` 的行级操作。

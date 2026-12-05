@@ -58,6 +58,20 @@ public class DemoController {
 
 ## 1. 整体地图（先图后码）
 
+<!-- VISUAL:BEGIN spring-mvc-03 -->
+![图解：入参绑定与 JSON 序列化全链路 ArgumentResolver + HttpMessageConverter](../../assets/images/01-spring/15-argument-resolver-converter.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：沿着从左到右的数据变形链路，看清 HTTP 原始文本/JSON 如何变成 Java 方法实参，又如何把返回值对象写回 HTTP 响应体。
+
+- **入参认领（阶段一）**：27+ 个 `HandlerMethodArgumentResolver` 按序认领每个参数并缓存命中结果；遇 `@Valid` 立刻触发参数校验。
+- **字节流翻译官（阶段二）**：`HttpMessageConverter` 依据 `Content-Type`（入站）和 `Accept`（出站）做内容协商，默认命中 Jackson 3 完成 JSON 互转，前后还有 `RequestBodyAdvice`/`ResponseBodyAdvice` 全局切口。
+- **返回值分发（阶段三）**：`@ResponseBody` 直接写响应流并标 `requestHandled=true` 跳过视图渲染；注意返回 `String` 被统一包装时易与 `StringHttpMessageConverter` 冲突！
+
+> 💡 **读码先记这一句**：定制全局参数注入（如注入当前登录用户 `@CurrentUser`）写自定义 `HandlerMethodArgumentResolver`；做统一响应体包装/加解密写 `ResponseBodyAdvice`。
+
+<!-- VISUAL:END spring-mvc-03 -->
+
+
 ### 1.1 入参方向：从方法参数到实参
 
 ```mermaid

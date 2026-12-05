@@ -4,6 +4,22 @@
 
 ---
 
+<!-- VISUAL:BEGIN java-readme -->
+![图解：01-Java基础 全模块知识地图](assets/images/00-java-roadmap.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：8 篇 Java 核心基础与本项目真实业务场景一一绑定，按「语言与构建 → 内存与并发 → 集合与底层机制 → 序列化工程细节」四层递进。
+
+- **第一层（01~02 语言与工程）**：Java 17 新语法（Record / Switch / Sealed）与 Maven 多模块父 POM / BOM 依赖管理。
+- **第二层（03~04 JVM 与并发）**：运行时内存分区、G1 GC、JMM 三大特性、锁升级、`ThreadLocal` 与线程池参数治理。
+- **第三层（05~07 集合、反射与网络）**：HashMap 1.8 红黑树、LinkedHashMap LRU、动态代理/SPI 以及 Netty Reactor + SSE 流式底座。
+- **第四层（08 工程避坑细节）**：`BigDecimal` 金额精度、`java.time` 时区、禁用原生序列化以及 Lombok+MapStruct 注解处理器协作。
+
+> 💡 **核心记忆点**：这一章不是枯燥语法书，每一篇都能直接在本项目的 `ai-cs-order`、`ai-cs-chat`、`ai-cs-gateway` 找到真实落地代码！
+
+<!-- VISUAL:END java-readme -->
+
+---
+
 ## 📚 章节导航
 
 | 章节 | 核心内容 | 难度 | 适用场景 |

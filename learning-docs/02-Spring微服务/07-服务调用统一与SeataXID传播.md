@@ -3,6 +3,21 @@
 > 2026-08 落地记录：03-P1 缺陷修复。order 服务从手写 RestTemplate 全面迁移到 OpenFeign，
 > 修复「product 扣库存分支游离在 Seata 全局事务外」的正确性缺陷。
 
+<!-- VISUAL:BEGIN ms-07-feign-xid -->
+![图解：从裸 RestTemplate 统一迁移到 OpenFeign 解决 Seata XID 断链](assets/images/07-feign-unify-xid.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：对比改造前后的调用链路，一针见血讲清楚为什么“混用裸 `RestTemplate` 会导致 Seata 分布式事务悄悄失效”，以及统一收口到 OpenFeign 的三层保障。
+
+- **改造前痛点（P1 缺陷）**：裸 `RestTemplate` 不会自动注入 `TX_XID` 请求头，导致下游 `product` 跑在独立的本地事务里——上游订单回滚了，下游库存却已经扣掉了！
+- **统一迁移 Feign**：全仓服务间同步调用统一收口到 OpenFeign，一处配置 `RequestInterceptor` 自动透传 `TX_XID`、`X-User-Id` 与链路 `traceparent`。
+- **三大附带收益**：同时顺手获得 Nacos 负载均衡、声明式接口契约、Resilience4j 统一熔断保护和统一日志追踪。
+
+> 💡 **核心记忆点**：团队规范铁律：微服务间同步调用严禁散落手写 `RestTemplate` / `WebClient` 拼 URL，全部走统一封装的 OpenFeign 客户端！
+
+<!-- VISUAL:END ms-07-feign-xid -->
+
+---
+
 ## 一、缺陷是什么（为什么这是 P1）
 
 改造前的调用链：

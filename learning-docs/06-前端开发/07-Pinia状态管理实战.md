@@ -4,6 +4,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN fe-07-pinia -->
+![图解：Pinia 状态管理重构实战——useAuthStore 与 useNotifyStore](assets/images/07-pinia-state-store.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：为什么光靠散落的 `localStorage.getItem` 不够？图中对比“无状态层散点读写”与“Pinia Setup Store 集中管理（响应式同步 + 重连心跳）”的架构差异！
+
+- **散落 `localStorage` 的痛点**：不是响应式的（退出登录后顶栏用户名不会自动变）、各处重复写 `JSON.parse`、WebSocket 通知状态无法跨页面共享。
+- **Pinia Setup Store 写法**：写法几乎与 `<script setup>` 一模一样——`ref` 是 state、`computed` 是 getters、普通函数是 actions，直观好上手！
+- **两大实战 Store**：`useAuthStore` 收口 Token/用户信息/登出清理；`useNotifyStore` 全局维护 STOMP 连接、指数退避重连与未读消息角标！
+
+> 💡 **核心记忆点**：避坑提示：从 Pinia Store 解构状态变量时一定要包一层 **`storeToRefs(store)`**，直接解构会丢失响应式；而方法（action）可以直接解构！
+
+<!-- VISUAL:END fe-07-pinia -->
+
+---
+
 ## 一、现状盘点：没有 store 的日子
 
 登录态目前的三个消费点：

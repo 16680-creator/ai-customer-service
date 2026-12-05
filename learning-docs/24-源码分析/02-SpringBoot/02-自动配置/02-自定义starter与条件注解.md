@@ -77,6 +77,23 @@ Negative matches:
 
 ## 1. 地图：本篇的阅读路径
 
+<!-- VISUAL:BEGIN boot-03-starter -->
+![图解：自定义 Starter 规范与 6 大常用 @ConditionalOn* 底层原理](../../assets/images/02-boot/03-custom-starter-conditional.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：三栏对照看懂标准 Starter 的模块拆分规范，以及类级、属性级、Bean 级条件注解在 `ConditionEvaluator` 两阶段中的生效时机。
+
+- **命名与拆分**：第三方库按 `xxx-spring-boot-starter`（空依赖聚合）+ `xxx-spring-boot-autoconfigure`（真正实现）拆分，入口写在 `AutoConfiguration.imports`。
+- **早筛条件**：`@ConditionalOnClass` 基于 ASM 读字节码元数据，不触发 `ClassNotFoundException`；`@ConditionalOnProperty` 直接比对 `Environment`。
+- **晚筛退让条件**：`@ConditionalOnMissingBean` 必须用在 `@AutoConfiguration` 上，切忌挂在普通 `@Configuration` 上（解析顺序不可控极易误判！）。
+
+> 💡 **读码先记这一句**：写自定义 Starter 记住三件套：`@AutoConfiguration` + `@EnableConfigurationProperties` + `AutoConfiguration.imports`。
+
+<!-- VISUAL:END boot-03-starter -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
     A["① 写一个 starter<br/>AutoConfiguration 类 + .imports"] --> B["② 条件注解怎么求值<br/>Condition / ConditionOutcome"]
@@ -85,6 +102,8 @@ flowchart TD
     D --> E["⑤ Boot 4 模块化<br/>spring-boot-* vs spring-boot-starter-*"]
     E --> F["⑥ 8 步排查法<br/>ConditionEvaluationReport / --debug"]
 ```
+
+</details>
 
 **读图说明**：
 

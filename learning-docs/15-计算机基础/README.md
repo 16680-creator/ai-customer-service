@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN cs-readme -->
+![图解：15-计算机基础 8 大底层硬核专题全景地图](assets/images/00-cs-fundamentals-roadmap.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：不讲空泛的教科书概念，直接从本项目 SSE 长连接、Docker 内存 OOM、MySQL 刷盘、emoji 乱码和 `volatile` 硬件指令出发，打通操作系统、网络协议与硬件缓存的底层逻辑！
+
+- **操作系统层（01~03、06）**：进程/线程/虚拟线程账本、虚拟内存与容器 `cgroup` OOM、页缓存 `fsync` 与 `epoll`、Docker `namespace`/`cgroup`/`overlayfs` 隔离本质。
+- **计算机网络层（04~05）**：TCP 握手挥手 `TIME_WAIT`/40ms 卡顿、HTTP/1.1 队头阻塞 vs HTTP/2/3、SSE 分帧与 WebSocket 升级、TLS 1.3 握手。
+- **编码与硬件并发层（07~08）**：UTF-8 vs UTF-16、`utf8mb4`、时区一致性，以及 CPU 缓存行、MESI、伪共享与 `volatile` 内存屏障！
+
+> 💡 **核心记忆点**：所有上层框架（Netty / Tomcat / JVM / Docker / MySQL）的行为边界，追到底层都是这 8 篇 OS、网络与硬件规则决定的！
+
+<!-- VISUAL:END cs-readme -->
+
+---
+
 ## 一、为什么要在框架之下单独学 OS 与网络
 
 `01`~`14` 教你"怎么用框架"，本模块回答"**框架底下 OS 与网络层为什么这样**"。同样是调参数，懂底层的人问的是"这个参数动了内核的哪个机制"：

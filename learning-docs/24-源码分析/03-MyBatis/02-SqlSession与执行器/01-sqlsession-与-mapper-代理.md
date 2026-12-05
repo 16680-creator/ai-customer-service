@@ -37,6 +37,23 @@ try (SqlSession session = factory.openSession()) {
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN mybatis-04-proxy -->
+![图解：MapperProxy 动态代理到 DefaultSqlSession 全链路](../../assets/images/03-mybatis/04-sqlsession-mapper-proxy.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：6 步交互时序图彻底揭开“只写一个 Java 接口、不写实现类就能查数据库”的秘密：JDK 动态代理把方法调用翻译成了 `DefaultSqlSession` 的字符串 ID 调用。
+
+- **第 1~2 步**：调用 `userMapper.selectById(1L)` 进入 `MapperProxy#invoke()`，放行 `Object` 原生方法与接口 `default` 方法，其余查缓存取 `MapperMethodInvoker`。
+- **第 3~4 步**：`MapperMethod` 持有 `SqlCommand`（SQL 全限定名 + 增删改查类型）与 `MethodSignature`（返回值形态 + 参数名映射）。
+- **第 5~6 步**：按命令类型和返回值（单条 / List / Map / void）精准路由到 `DefaultSqlSession` 对应方法并交由 `Executor` 执行。
+
+> 💡 **读码先记这一句**：因为 `MappedStatement` 仅用 `接口名.方法名` 作主键，所以 **Mapper 接口严禁方法重载**！
+
+<!-- VISUAL:END mybatis-04-proxy -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -77,6 +94,8 @@ sequenceDiagram
     MP->>MM: execute(sqlSession, args)
     MM->>SS: selectOne("com.demo.UserMapper.selectById", param)
 ```
+
+</details>
 
 读图说明：
 

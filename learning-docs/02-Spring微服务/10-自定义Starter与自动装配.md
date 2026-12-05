@@ -9,6 +9,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN ms-10-starter -->
+![图解：本项目三大自定义自动配置模块（公共Web / 幂等 / MQ）与加载过程](assets/images/10-custom-starter-aics.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：把本项目 `ai-cs-common` 从“依赖各服务 `@ComponentScan` 扫包”升级为“标准 Boot `AutoConfiguration.imports` 自动装配”的完整改造实录。
+
+- **改造前痛点**：所有微服务被迫在启动类写死 `@SpringBootApplication(scanBasePackages = {"com.aics.order", "com.aics.common"})`，无法按需关闭组件且容易误扫无关 Bean。
+- **三大自动配置落地**：拆出 `CommonWebAutoConfiguration`、`IdempotentAutoConfiguration`、`MessagePublisherAutoConfiguration`，统一登记到 `META-INF/spring/...AutoConfiguration.imports`。
+- **`@ConditionalOnMissingBean` 精妙之处**：默认提供标准 `GlobalExceptionHandler` 或 `MessagePublisher`，同时允许任意微服务随时声明自己的 Bean 覆盖定制！
+
+> 💡 **核心记忆点**：使用 `@AutoConfiguration` + `AutoConfiguration.imports` 后，业务服务启动类回归干净的 `@SpringBootApplication`，需要哪个能力配 YAML 开关即可！
+
+<!-- VISUAL:END ms-10-starter -->
+
+---
+
 ## 一、先说结论：Starter 到底是什么
 
 很多初学者会把 Starter、自动装配、`@Configuration` 混在一起。先记住下面这张表：

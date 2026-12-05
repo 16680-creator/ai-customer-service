@@ -54,6 +54,23 @@ o.s.s.w.c.HttpSessionSecurityContextRepository  : SecurityContext stored to Http
 
 ## 1. 全景地图：一次认证要经过谁
 
+<!-- VISUAL:BEGIN sec-02-auth -->
+![图解：ProviderManager 认证流程与密码脱敏](../../assets/images/05-security/02-authentication-provider-flow.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：6 步交互时序图完整还原“未认证 Token 进入 → 匹配对口 Provider → 查库 + BCrypt 验密 → 返回已认证新 Token 并自动擦除明文密码”的全过程。
+
+- **第 1~2 步（路由 Provider）**：认证过滤器构造 `authenticated=false` 的 Token 交给 `ProviderManager`，按 `supports(tokenClass)` 挑出对应 `AuthenticationProvider`。
+- **第 3~4 步（查库与验密）**：`DaoAuthenticationProvider` 调 `UserDetailsService` 查账号并校验锁定/过期，再用 `PasswordEncoder.matches()` 做防时序攻击比对。
+- **第 5~6 步（脱敏入上下文）**：构造全新的 `authenticated=true` 令牌并自动调 **`eraseCredentials()` 把密码置 `null`**，防止敏感密码滞留内存或日志！
+
+> 💡 **读码先记这一句**：扩展短信登录、微信扫码登录的标准做法：新建 `SmsCodeToken` + `SmsCodeAuthenticationProvider` 注册进 `ProviderManager`！
+
+<!-- VISUAL:END sec-02-auth -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
 	subgraph WEB["spring-security-web：把 HTTP 请求变成 Authentication 请求"]
@@ -76,6 +93,8 @@ flowchart TD
 	K -->|"失败"| M["AuthenticationFailureHandler"]
 	L --> N["后续 Filter：AnonymousAuthenticationFilter<br/>→ ExceptionTranslationFilter → AuthorizationFilter"]
 ```
+
+</details>
 
 > 读图说明：请重点看三处"分界线"。
 >

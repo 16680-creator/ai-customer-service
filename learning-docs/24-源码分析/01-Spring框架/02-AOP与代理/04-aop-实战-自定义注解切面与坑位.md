@@ -45,6 +45,23 @@ public @interface Trace {
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN spring-aop-04 -->
+![图解：自定义注解切面 6 大高频线上坑位与源码根因对照](../../assets/images/01-spring/09-aop-pitfalls-matrix.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：把实战中最常导致线上故障的 6 类 AOP 坑位做成红黑排查矩阵，每张卡直接标明现象、底层源码根因与标准解法。
+
+- **两类“压根没进切面”**：同类内部 `this` 自调用（绕过代理）与 `private`/`final`/`static` 修饰符（代理无法拦截）。
+- **两类“破坏调用链”**：`@Around` 忘记 `return pjp.proceed()` 导致业务拿到 null；`@Around` 吞掉异常未重抛导致外层 `@Transactional` 误以为成功直接提交。
+- **两类“隐蔽数据事故”**：做日志脱敏时直接修改入参实体字段导致脏数据入库；异步线程丢失 `ThreadLocal` 上下文导致 TraceId/租户信息串流。
+
+> 💡 **读码先记这一句**：排查自定义切面不生效，先在调用方断点看拿到的 Bean 类名里有没有 `SpringCGLIB` 或 `$Proxy`！
+
+<!-- VISUAL:END spring-aop-04 -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
     A["业务代码调用 orderService.create(req)"] --> B{"调用方拿到的是代理吗?"}
@@ -59,6 +76,8 @@ flowchart TD
     I -- 正常 --> J["@AfterReturning → @After → 返回"]
     I -- 异常 --> K["@AfterThrowing → @After → 抛出"]
 ```
+
+</details>
 
 **读图说明**：
 

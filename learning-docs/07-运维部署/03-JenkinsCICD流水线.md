@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN ops-03-jenkins -->
+![图解：Jenkins 8 阶段 CI/CD 流水线——从 Git Push 到 K8s 滚动发布](assets/images/03-jenkins-cicd-pipeline.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：一张 4 段式流水线把 `Jenkinsfile` / `Jenkinsfile-k8s` 的全部 8 个 Stage 串起来：拉代码与增量检测 → 后端 Maven / 前端 Vite 编译单测 → 构建推送镜像 → 部署目标环境与健康验证！
+
+- **CI vs CD 分清**：CI（持续集成）= 拉代码 + 单测 + 静态检查 + 编译；CD（交付/部署）= 打不可变镜像推仓库 + 自动滚上测试/生产集群。
+- **智能变更检测**：通过 `git diff` 识别本轮只改了哪几个模块，避免每次改一行代码全量重编 12 个微服务！
+- **流水线只是调度器**：真正执行编译、镜像推送和 K8s `kubectl set image` 的逻辑全沉淀在可复用的构建脚本里，既可在 Jenkins 跑也能在本地命令行复现！
+
+> 💡 **核心记忆点**：生产流水线务必在部署前卡死 `mvn test` / `npm run check` 门禁，部署后自动检查 `kubectl rollout status` 确认新 Pod Ready 才算绿灯！
+
+<!-- VISUAL:END ops-03-jenkins -->
+
+---
+
 ## 零、先定位：CI/CD 在整套部署逻辑里的位置
 
 回忆 [02 篇第七节](./02-Kubernetes入门.md)手工部署的过程：构建镜像 → 推仓库 → apply 清单 → set image → 验证，8 个服务走一遍至少半小时还容易漏。CI/CD 就是把这串动作固化成一条流水线：

@@ -54,6 +54,20 @@ public interface OrderClient {
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN cloud-05-feign -->
+![图解：OpenFeign 从接口扫描到负载均衡发包的四阶段全景](../../assets/images/04-cloud/05-openfeign-proxy-request.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：把 OpenFeign 拆成“启动注册 FactoryBean → 注解解析成 MethodHandler → 拼 RequestTemplate 跑拦截器 → 经 LB 发包与解码”四大阶段，和 MyBatis Mapper 代理一对比就秒懂！
+
+- **启动隔离**：`FeignClientsRegistrar` 把 `@FeignClient` 偷换为 `FeignClientFactoryBean`，并借 `NamedContextFactory` 为每个目标服务提供独立配置子上下文。
+- **模板拼包与透传**：`SpringMvcContract` 翻译 `@GetMapping` 等注解；所有跨服务 Header（JWT、`X-User-Id`、Seata `TX_XID`）都在 `RequestInterceptor` 统一注入！
+- **底层发包**：`FeignBlockingLoadBalancerClient` 先调 LB 解析真实 IP，再走 OkHttp/HttpClient 连接池发包并用 `Decoder`/`ErrorDecoder` 收尾。
+
+> 💡 **读码先记这一句**：OpenFeign 默认使用无连接池的 `HttpURLConnection`，生产务必引入 Apache HttpClient 5 或 OkHttp 依赖开启连接池复用！
+
+<!-- VISUAL:END cloud-05-feign -->
+
+
 ### 1.1 从 `@EnableFeignClients` 到一次调用
 
 ```mermaid

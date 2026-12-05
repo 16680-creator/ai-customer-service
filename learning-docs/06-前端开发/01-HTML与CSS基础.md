@@ -6,6 +6,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN fe-01-html-css -->
+![图解：浏览器渲染流程、CSS 盒模型与 Flex/Grid 现代布局](assets/images/01-html-css-layout.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：一张三阶段图讲透浏览器拿到 HTML 后怎么画到屏幕上，以及后端写界面只需掌握的 20% 核心 CSS（盒模型 + Flexbox + Grid）。
+
+- **关键渲染路径**：HTML 文本 → **DOM 树**，CSS → **CSSOM 树**，二者合并成 **Render Tree** → 计算布局（Layout/回流） → 绘制像素（Paint/重绘）。
+- **盒模型铁律**：永远全局开启 `box-sizing: border-box;`，让 `width` 直接包含 `padding` 和 `border`，再也不用加减算到头秃！
+- **布局只用 Flex + Grid**：一维水平/垂直对齐用 **`display: flex`**（居中只需 `justify-content: center; align-items: center;`），二维看板卡片用 **`display: grid`**！
+
+> 💡 **核心记忆点**：减少频繁读取 `offsetHeight` 后紧接着改样式造成的强制同步回流（Reflow），动画尽量只改 `transform` 和 `opacity`（走 GPU 合成层不卡顿）！
+
+<!-- VISUAL:END fe-01-html-css -->
+
+---
+
 ## 一、浏览器里发生的事：从 URL 到页面
 
 ### 1.1 从 URL 到像素的完整链路

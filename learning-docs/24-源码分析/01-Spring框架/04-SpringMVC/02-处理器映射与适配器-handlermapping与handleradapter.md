@@ -40,6 +40,23 @@ class UserController {
 
 ## 1. 整体地图（先图后码）
 
+<!-- VISUAL:BEGIN spring-mvc-02 -->
+![图解：HandlerMapping 与 HandlerAdapter 解耦设计对照](../../assets/images/01-spring/14-handlermapping-handleradapter.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：通过左右双引擎卡片对比，一眼理清为什么 Spring MVC 要拆出“找处理器”与“调处理器”两个独立接口。
+
+- **左引擎 `RequestMappingHandlerMapping`**：启动时扫描所有 `@RequestMapping` 建立路由注册表 `MappingRegistry`；请求到达时按 `PathPattern` 精确匹配并附带上匹配的拦截器返回 `HandlerExecutionChain`。
+- **右引擎 `RequestMappingHandlerAdapter`**：屏蔽注解方法、函数式路由、静态资源处理器等调用差异，内部整合参数解析器、数据绑定校验、返回值处理器与异步管理器。
+- **开闭原则体现**：想新增一种 Controller 形态，只需新增一对 Mapping + Adapter，无需修改 `DispatcherServlet` 一行代码！
+
+> 💡 **读码先记这一句**：一句话分工：`HandlerMapping` 回答“这个 URL 归谁管”，`HandlerAdapter` 回答“拿到它之后怎么调”。
+
+<!-- VISUAL:END spring-mvc-02 -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
     A["请求 GET /api/users/1"] --> B["DispatcherServlet#getHandler"]
@@ -58,6 +75,8 @@ flowchart TD
     N --> O["ServletInvocableHandlerMethod#invokeAndHandle"]
     O --> P["反射调用你的方法 → 返回值交给 HandlerMethodReturnValueHandler"]
 ```
+
+</details>
 
 **读图说明**：图的**上半部分（B~K）是"找"**，产出物是 `HandlerExecutionChain`；**下半部分（L~P）是"调"**，产出物是 `ModelAndView`（`@ResponseBody` 时是 `null`，因为响应已经在 `P` 里写完了）。注意 `F` 是性能关键：`MappingRegistry` 里维护了 `pathLookup` 索引，能 O(1) 按 URL 反查候选映射，只有查不到时才退化成"遍历全部映射"（图里没画这条退化分支，见 §3.2）。`I` 那一步就是 `@PathVariable` 能拿到值的**全部秘密**——值存在 request attribute 里，不是在方法参数上。
 

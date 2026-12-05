@@ -59,6 +59,23 @@ Your project setup is incompatible with our requirements due to following reason
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN cloud-01-matrix -->
+![图解：Spring Cloud 双轨版本号与六大核心能力抽象对照](../../assets/images/04-cloud/01-version-matrix-architecture.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：三栏对照一眼分清 Release Train 与子模块版本的绑定关系、`spring-cloud-commons` 的接口解耦哲学，以及 5.1 / Boot 4 新基线的三大变化。
+
+- **双轨版本号**：`2026.0.0` 是整套发行列车号，`5.1.0` 是具体子项目号，必须靠 BOM 一次性钉死，并由 `CompatibilityVerifier` 启动期兜底检查。
+- **六大标准抽象**：注册、发现、负载均衡、断路器全由 `spring-cloud-commons` 定义接口，实现层可自由插拔替换。
+- **2026 基线避坑**：彻底告别旧文里的 Ribbon / Hystrix / `bootstrap.yml`，Gateway 5 拆分为 `webflux` 与 `webmvc` 两个服务端制品。
+
+> 💡 **读码先记这一句**：搭建微服务工程第一步永远是先对齐 Boot + Cloud + Alibaba 三张 BOM 版本矩阵表！
+
+<!-- VISUAL:END cloud-01-matrix -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
   subgraph train["release train 层（你写在 pom 里）"]
@@ -94,6 +111,8 @@ flowchart TD
   J1 --> B1
   J1 --> B2
 ```
+
+</details>
 
 > 读图说明：
 > - **上半部分是"名字"，下半部分是"jar"**。你只声明最上面那个桩（`spring-cloud-dependencies`，`packaging=pom`），Maven 用它的 `<properties>` 决定中间那层子 BOM 的版本，子 BOM 再决定最底层 jar 的版本。**所以 `5.1.0` 一直是"被别人填进去"的，不是你写的。**

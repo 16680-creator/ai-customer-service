@@ -6,6 +6,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN fe-02-js-core -->
+![图解：JavaScript 单线程事件循环（宏任务 vs 微任务）与异步演进](assets/images/02-js-event-loop-async.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：Java 是多线程，JS 是**单线程 + 事件循环（Event Loop）**！理解图中的「调用栈 → 微任务队列（Promise）→ 宏任务队列（setTimeout）」优先级，就能秒懂一切前端异步执行顺序。
+
+- **核心规则**：每次调用栈清空后，**必须先把整个微任务队列（`Promise.then` / `await` 后续代码）全部清空**，才会从宏任务队列取下一个 `setTimeout`/UI 事件执行！
+- **`async/await` 本质**：不是开新线程，只是 `Promise` 的语法糖——遇到 `await` 就把函数后续代码挂进微任务队列让出主线程，不卡死页面渲染。
+- **Java 开发者最易踩的 3 个坑**：`===` 严格相等（禁用 `==` 隐式强转）、`this` 动态绑定（用箭头函数锁死外层 `this`）、以及 `0.1 + 0.2 !== 0.3` 浮点精度。
+
+> 💡 **核心记忆点**：记住事件循环出题必杀序：**同步代码 → 全部微任务（Promise.then）→ 浏览器渲染 → 下一个宏任务（setTimeout）**！
+
+<!-- VISUAL:END fe-02-js-core -->
+
+---
+
 ## 一、JS 与 Java 的关系与差异总览
 
 先说结论：**JavaScript 和 Java 的关系 ≈ 雷锋和雷峰塔**。1995 年 Netscape 为了蹭 Java 热度把 LiveScript 改名 JavaScript，除了同属 C 系语法（大括号、分号、if/for），两者几乎没有共同点：Java 是静态强类型、类继承、多线程语言；JS 是动态弱类型、原型继承、单线程语言。

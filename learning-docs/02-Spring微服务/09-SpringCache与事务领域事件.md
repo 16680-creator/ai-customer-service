@@ -3,6 +3,21 @@
 > 2026-08 落地：product 的商品详情/分类列表接 Spring Cache + Redis；
 > order 的超时关单、支付成功通知改为进程内领域事件，其中支付通知严格 AFTER_COMMIT。
 
+<!-- VISUAL:BEGIN ms-09-cache-event -->
+![图解：Spring Cache 注解剥离缓存与 @TransactionalEventListener(AFTER_COMMIT) 事务边界](assets/images/09-springcache-domain-event.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：一张双栏图把“业务代码瘦身”的两大利器讲透：左栏 `@Cacheable`/`@CacheEvict` 剥离旁路缓存样板代码；右栏 `@TransactionalEventListener(AFTER_COMMIT)` 解决进程内解耦与“DB 回滚但通知发出去”的经典 bug。
+
+- **Spring Cache 旁路缓存**：`@Cacheable` 查缓存命中直接返，未命中查库回填；写操作用 `@CacheEvict` 直接删缓存（而非更新），配合 `sync=true` 防缓存击穿。
+- **为什么不能在事务里直接发通知/MQ？**：普通 `@EventListener` 在事务**还没提交时**就同步执行了——万一后面代码抛异常回滚，用户却早已收到“支付成功”的 WebSocket 推送！
+- **`AFTER_COMMIT` 黄金解法**：`OrderServiceImpl` 只发布 `OrderPaidEvent`，通知监听者标 `@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)`，确保**DB 100% 提交落盘后才触发推送**！
+
+> 💡 **核心记忆点**：在 `@TransactionalEventListener(AFTER_COMMIT)` 里如果想再写数据库（开启新事务），必须加 `@Transactional(propagation = Propagation.REQUIRES_NEW)`，因为原事务此时已提交结束！
+
+<!-- VISUAL:END ms-09-cache-event -->
+
+---
+
 ## 一、Spring Cache：把缓存策略从业务代码中剥离
 
 ### 1.1 改造前后的对比

@@ -8,6 +8,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN java-06-reflection-proxy-spi -->
+![图解：类加载双亲委派、反射、动态代理与 SPI 扩展机制](assets/images/01-reflection-proxy-spi.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：这一篇打通了看懂 Spring、MyBatis、Boot 的全部前置底层：类怎么进 JVM、反射怎么在运行时改字段、代理怎么包一层，以及 SPI 如何实现“解耦发现”。
+
+- **双亲委派**：加载类时先层层向上委托父加载器，防止核心 `java.lang.String` 被篡改；SPI（如 JDBC Driver）通过线程上下文类加载器打破委派实现逆向加载。
+- **动态代理二选一**：JDK Proxy 基于接口生成 `$Proxy` 调 `InvocationHandler`（MyBatis Mapper、Feign）；CGLIB 基于 ASM 生成子类重写方法（Spring Boot 默认 AOP）。
+- **SPI 思想演进**：JDK `ServiceLoader` 扫 `META-INF/services/接口全名` → Spring Boot 演进为 `META-INF/spring/AutoConfiguration.imports`，核心都是「面向接口编程 + 约定配置文件自动发现」！
+
+> 💡 **核心记忆点**：反射虽然万能但有安全校验与拆装箱开销，框架（如 Spring `AutowiredAnnotationBeanPostProcessor`）都在启动期把反射扫描结果缓存下来，运行期极少重复扫！
+
+<!-- VISUAL:END java-06-reflection-proxy-spi -->
+
+---
+
 ## 一、类加载：从字节码到 Class 对象
 
 ### 1.1 五个阶段

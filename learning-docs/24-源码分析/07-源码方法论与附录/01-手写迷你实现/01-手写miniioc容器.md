@@ -82,6 +82,24 @@ public static void main(String[] args) {
 
 ## 1. 整体地图（先图后码）
 
+<!-- VISUAL:BEGIN mini-01-ioc -->
+![图解：MiniIoC 从最简 Map 到三级缓存与 BPP 的 4 步演进](../../assets/images/07-method/01-mini-ioc-evolution.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：4 个演进版本把 Spring IoC 最核心的骨架层层剥开：每增加 30 行代码，正好对应 Spring 源码里一个最经典的核心机制！
+
+- **V1（图纸+单例池）**：用 `Map<String, BeanDefinition>` 与 `singletonObjects` 实现按需实例化与单例缓存。
+- **V2（依赖注入）**：扫描 `@MiniAutowired` 字段并递归 `getBean()`，把孤立对象编织成依赖网。
+- **V3（三级缓存破环）**：`new` 完空壳立刻往 `singletonFactories` 塞工厂 Lambda，15 行代码复现 A ↔ B 循环依赖破环！
+- **V4（BPP 扩展总闸门）**：初始化前后回调 `BeanPostProcessor` 列表，为下一篇 `MiniAop` 替换代理对象铺平道路！
+
+> 💡 **读码先记这一句**：看完 MiniIoC 你就会明白：Spring IoC 骨架不到 200 行，剩下几万行都在稳固工程边界与扩展性。
+
+<!-- VISUAL:END mini-01-ioc -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
   A["scan / register<br/>→ beanDefinitions"] --> B["refresh()"]
@@ -102,6 +120,8 @@ flowchart TD
   D1 --> Z["返回给调用方"]
   G --> Z
 ```
+
+</details>
 
 > 读图说明：图里有两个"分水岭"（一个方法里 `if` 决定后面所有行为的点）。第一个是 `D` 节点的一级缓存判断，对应真实 Spring `AbstractBeanFactory#doGetBean` 的 `if (sharedInstance != null && args == null)`；第二个是 `F2` 节点"实例化完立刻放进三级缓存"，对应 `AbstractAutowireCapableBeanFactory#createBean` 里的 `addSingletonFactory`。**只有这两处都在，A、B 字段互相注入才不会无限递归**。
 

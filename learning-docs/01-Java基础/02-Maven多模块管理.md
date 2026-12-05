@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN java-02-maven -->
+![图解：Maven 多模块工程架构与 BOM 依赖治理](assets/images/01-maven-multimodule.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：本项目 12 个微服务模块全部受根 `pom.xml` 统一管控：通过 `<dependencyManagement>` + BOM 锁死版本、严格单向依赖防止循环引用。
+
+- **父 POM 职责**：用 `<modules>` 聚合 12 个模块，在 `<dependencyManagement>` 集中导入 Spring Boot / Cloud / Alibaba / AI 四大 BOM 锁定全仓版本。
+- **`dependencyManagement` vs `dependencies`**：前者只“声明版本号”不实际引入 jar，子模块按需自取；后者会强行传递进所有子模块。
+- **单向依赖铁律**：所有业务服务只能依赖 `ai-cs-common`，严禁微服务之间直接依赖 jar（跨服务调用必须走 Feign/HTTP）！
+
+> 💡 **核心记忆点**：遇到 Jar 冲突立刻用 `mvn dependency:tree -Dincludes=xxx` 定位是谁传递进来的冲突版本！
+
+<!-- VISUAL:END java-02-maven -->
+
+---
+
 ## 一、什么是多模块工程？
 
 ```

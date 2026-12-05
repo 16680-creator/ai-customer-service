@@ -62,6 +62,23 @@ System.out.println(answer);
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN ai-03-toolcalling -->
+![图解：ToolCallingAdvisor 多轮工具调用循环源码](../../assets/images/06-ai/03-toolcalling-loop.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：7 步交互时序图彻底讲透大模型工具调用（Function Calling）：模型从不直接连你的数据库，而是通过「模型点菜 → 2.1 安全刹车 → 框架跑腿执行 → 结果喂回模型」的循环完成任务！
+
+- **第 1~2 步（点菜）**：框架把 `@Tool` 方法签名生成 JSON Schema 发给模型；模型需要查数据时返回 `toolCalls`（函数名 + 入参 JSON）而非自然语言。
+- **第 3 步（2.1 新增双刹车）**：在真正执行前检查 `ToolCallLimits`（是否超轮次上限）与 `ToolCallConfirmationPolicy`（高危写操作是否需暂停等人类确认）。
+- **第 4~7 步（跑腿与续问）**：`DefaultToolCallingManager` 匹配 `ToolCallback` 反射调用本地 Java 方法或 MCP 工具，把结果封装成 `ToolResponseMessage` 拼回对话历史再次发给模型，直到产出最终回复！
+
+> 💡 **读码先记这一句**：对于“只需展示结构化查单结果、不需模型润色”的只读工具，可设置 `returnDirect=true` 省掉最后一次 LLM 往返延迟和 Token 费用！
+
+<!-- VISUAL:END ai-03-toolcalling -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
     U["用户 chatClient.prompt().tools(...).call()"] --> C["DefaultChatClient"]
@@ -79,6 +96,8 @@ flowchart TD
     TA -->|"returnDirect == false 且仍是 tool call"| TA
     TA -->|"无 tool call / returnDirect / 暂停 / 超限"| OUT["ChatClientResponse 返回给用户"]
 ```
+
+</details>
 
 **读图说明**
 

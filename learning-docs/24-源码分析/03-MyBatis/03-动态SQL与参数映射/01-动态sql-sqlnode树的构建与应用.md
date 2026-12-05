@@ -59,6 +59,20 @@ SELECT id, name, age FROM user
 
 ## 1. 整体地图（先图后码）
 
+<!-- VISUAL:BEGIN mybatis-06-dynamic-sql -->
+![图解：动态 SQL 原理——启动建 SqlNode 组合树 + 运行期遍历拼接](../../assets/images/03-mybatis/06-dynamic-sql-sqlnode-tree.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：三阶段展示 MyBatis 如何用“组合模式语法树 + 每次新建缓冲区”优雅地解决复杂动态拼接与并发安全问题。
+
+- **启动建树**：`<if>`、`<where>`、`<foreach>` 等标签一次性编译成无状态、线程安全的 `SqlNode` 组合树。
+- **运行期遍历**：每次查询新建一个 `DynamicContext` 缓冲区，用 OGNL 评估 `<if>`、靠 `TrimSqlNode` 自动剪掉多余的 `AND`/`OR`/逗号、展开 `<foreach>` 并生成唯一临时参数名。
+- **转预编译 SQL**：最后经 `SqlSourceBuilder` 把全部 `#{}` 换成 `?`，并将 `<foreach>` 临时变量拷入本次专属的 `BoundSql`。
+
+> 💡 **读码先记这一句**：为什么 `<where>` 能神奇地消掉第一个条件前的 `AND`？因为它继承自 `TrimSqlNode`，先把子段拼进临时缓冲区，再把开头的 `AND`/`OR` 裁掉并补上 `WHERE`！
+
+<!-- VISUAL:END mybatis-06-dynamic-sql -->
+
+
 ### 1.1 构建期与执行期两条线
 
 ```mermaid

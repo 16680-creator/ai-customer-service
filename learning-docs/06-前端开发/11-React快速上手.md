@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN fe-11-react -->
+![图解：Vue 3 与 React 18 核心心智模型及 Hooks 一一对照](assets/images/11-vue-vs-react-mental-model.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：你已经会了 Vue 3？看这一张双栏对照表直接迁移到本项目另一个前端工程 `ai-cs-frontend-react`（React 18 + Ant Design 5）：模板变 JSX、Proxy 自动追踪变不可变 `setState` 重跑函数！
+
+- **心智最大差异**：Vue 3 `<script setup>` **只在挂载时跑 1 次**，靠 Proxy 改 `.value` 自动精确更新；React 函数组件**每次状态更新都会从头重新执行整个组件函数**！
+- **概念精确映射**：`ref()` → `useState()`；`computed()` → `useMemo()`；`watch + onMounted` → `useEffect(..., [deps])`；`v-if`/`v-for` → JSX 原生 JS 三元表达式与 `.map()`！
+- **不可变状态铁律**：React 里改数组/对象绝不能 `arr.push(x)` 原地改（引用没变不触发重渲染！），必须传新引用 `setArr([...arr, x])`！
+
+> 💡 **核心记忆点**：React Hooks 两条绝对铁律：① 只在组件顶层调用（**禁止写在 `if`/循环里**）；② `useEffect` 返回清理函数清除定时器/订阅，防止闭包泄露！
+
+<!-- VISUAL:END fe-11-react -->
+
+---
+
 ## 一、为什么要会 React
 
 ### 1.1 市占率与生态：跳槽面更广

@@ -93,6 +93,19 @@ PASS mvc: POST /orders/42 -> 405 Method Not Allowed
 
 ## 1. 整体地图（先图后码）
 
+<!-- VISUAL:BEGIN mini-03-mvc -->
+![图解：245 行写出 MiniMVC 复刻 DispatcherServlet 闭环](../../assets/images/07-method/03-mini-mvc-dispatcher.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：四阶段还原 `MiniMvc.java` 如何用 245 行纯 Java 代码完整跑通 `DispatcherServlet#doDispatch` 的全部 9 个关键步骤！
+
+- **启动建表**：扫描 `@MiniController` 注解构建 `"GET:/users/{id}" → HandlerMethod` 路由表。
+- **请求流转**：路由匹配 → 正向 `preHandle`（记录通过下标） → 绑定 `@PathVariable`/`@RequestParam` 反射调用 → JSON 写出或 `@ExceptionHandler` 兜底 → `finally` 逆序 `afterCompletion`！
+
+> 💡 **读码先记这一句**：亲手实现一遍 `interceptorIndex` 逆序清理，以后面试官无论怎么变着花样考拦截器中断/异常顺序，你都能脱口而出！
+
+<!-- VISUAL:END mini-03-mvc -->
+
+
 真实 `doDispatch` 的主线（这也是教学版 `dispatch()` 的骨架）：
 
 ```mermaid

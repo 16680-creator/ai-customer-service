@@ -54,6 +54,20 @@ List<String> names = jdbcTemplate.query(
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN spring-data-01 -->
+![图解：JdbcTemplate#execute() 模板方法 + 回调封装全景](../../assets/images/01-spring/17-jdbctemplate-template-callback.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：所有 `JdbcTemplate` 查询/更新 API 最终都会收敛到核心模板 `execute()`，把不变的资源管理与异常翻译写死在骨架中，只把 SQL 与结果映射外包给轻量回调。
+
+- **拿连接（STEP 2）**：通过 `DataSourceUtils.getConnection` 感知 Spring 事务，有事务复用线程连接，无事务临时借用。
+- **跑回调（STEP 3）**：执行 `PreparedStatementSetter` 设参 + `RowMapper#mapRow` 逐行拼对象。
+- **翻异常+关资源（STEP 4）**：按数据库厂商错误码将受检 `SQLException` 翻译为统一的运行时 `DataAccessException`，并在 `finally` 安全释放 `Statement` 与连接。
+
+> 💡 **读码先记这一句**：为什么不用手动 `try-catch-finally` 关 `ResultSet`/`PreparedStatement`/`Connection`？因为模板方法已经替你零遗漏地全包了。
+
+<!-- VISUAL:END spring-data-01 -->
+
+
 下图是一条 `jdbcTemplate.query(sql, rowMapper, args)` 的完整调用链。注意所有箭头最终都汇入右下角那个 `execute(...)`。
 
 ```mermaid

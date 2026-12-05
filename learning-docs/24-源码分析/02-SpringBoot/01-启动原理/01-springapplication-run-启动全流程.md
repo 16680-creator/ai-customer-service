@@ -38,6 +38,24 @@
 
 ## 1. 整体地图：`run()` 的十二步
 
+<!-- VISUAL:BEGIN boot-01-run -->
+![图解：SpringApplication#run() 启动全流程](../../assets/images/02-boot/01-springapplication-run.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：`main()` 里的一行 `SpringApplication.run()` 背后其实是 4 个清晰阶段与 12 个接力动作，把环境准备、容器刷新、内嵌 Tomcat 与开机预热严丝合缝地串在一起。
+
+- **阶段一（构造与起跑）**：按类路径推断 Web 类型（Servlet/Reactive/None），加载 `spring.factories` 里的初始化器与监听器。
+- **阶段二（准备环境）**：广播 `environmentPrepared` 触发 `ConfigDataEnvironmentPostProcessor` 加载 yaml、解析 Profile 并初始化日志系统。
+- **阶段三（刷新容器）**：创建 `AnnotationConfigServletWebServerApplicationContext`，调用 Spring 核心 `refresh()`——第 5 步导自动配置、第 9 步建 Tomcat、第 11 步造业务单例。
+- **阶段四（就绪放行）**：执行 `ApplicationRunner` / `CommandLineRunner` 预热逻辑，随后将 K8s 就绪探针切为 `ACCEPTING_TRAFFIC`。
+
+> 💡 **读码先记这一句**：把 Boot 启动想成“在 Spring `refresh()` 前面加了环境加载，在后面加了 Runner 回调与就绪探针”。
+
+<!-- VISUAL:END boot-01-run -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
   M["main() → SpringApplication.run(DemoApplication.class, args)"] --> C1["① 构造 SpringApplication<br/>L262-L272"]
@@ -58,6 +76,8 @@ flowchart TD
   C9 -.-> F
   C11 -.->|"传 null 作为 listeners"| F
 ```
+
+</details>
 
 > 读图说明：主干是"①构造 → ②③④准备 → ⑤环境 → ⑥容器 → ⑦装填 → ⑧刷新 → ⑨⑩启动后 → ⑪就绪"，虚线表示异常出口。注意三处细节：
 > 1. **⑪ `ready` 不在主干 `try` 块里**——它是独立的第二个 `try`（[[源码:SpringApplication.java#L321-L326]]），所以 `ready` 阶段失败时 `handleRunFailure` 的第三个参数传的是 `null`。

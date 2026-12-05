@@ -6,6 +6,20 @@
 
 ## 学习目标
 
+<!-- VISUAL:BEGIN boot-roadmap -->
+![图解：Spring Boot 4.2 源码全景——启动、自动配置、模块化 Web 与 AOT](../assets/images/02-boot/00-springboot-roadmap.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：Spring Boot 4.2 将原本臃肿的 `spring-boot` 彻底模块化拆分，全章按「启动与自动装配 → 内嵌容器与属性绑定 → Actuator、测试与 AOT 原生」三大块展开。
+
+- **第一块（启动与装配）**：吃透 `SpringApplication#run()` 与 `AutoConfiguration.imports` 延迟导入，明白为什么加一个 starter 就能零配置跑起来。
+- **第二块（容器与配置）**：看懂内嵌 Tomcat 两阶段启动、`WebMvcAutoConfiguration` 避坑与 `ConfigData` 四阶段加载优先级。
+- **第三块（运维、测试与 AOT）**：理解 Actuator 一套抽象多端暴露、测试切片如何提速 10 倍，以及 AOT 把反射前移到编译期的源码视角。
+
+> 💡 **读码先记这一句**：Boot 4.2 核心变动：Servlet 容器已独立到 `spring-boot-web-server` / `spring-boot-tomcat`，`@MockBean` 已删除改用 `@MockitoBean`。
+
+<!-- VISUAL:END boot-roadmap -->
+
+
 - 能逐行讲 `SpringApplication#run` 的四段式编排和 7 个事件时刻。
 - 能说清 `@SpringBootApplication` → `AutoConfiguration.imports` → `@AutoConfiguration` 条件装配的完整链路。
 - 知道内嵌 Tomcat 是在 `onRefresh()` 里被创建并 `start()` 的。

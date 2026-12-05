@@ -17,6 +17,21 @@
 
 ## 1. 目录地图
 
+<!-- VISUAL:BEGIN root-panorama -->
+![图解：Spring 全家桶源码精读 7 大主题知识依赖地图](assets/images/00-overview/00-spring-ecosystem-panorama.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：整套源码教程围绕「IoC 底座 → Boot 装配 → MyBatis 数据层 → Cloud 微服务 → Security 安全 → Spring AI 与迷你框架验证」六层展开，建议先看懂色块间的依赖方向再按路线切入。
+
+- **先打地基（绿色 01）**：IoC 的 `refresh()` / `getBean()`、AOP 代理、事务连接绑定与 MVC 分发，是后续所有框架的底层机制。
+- **再看加速与落地（青色 02 + 橙色 03）**：Boot 4.2 的自动配置其实只是挂在 `ConfigurationClassPostProcessor` 上的延迟导入；MyBatis 则是“四大对象 + 七大组件”加 Spring 事务同步。
+- **向上拓展（蓝色 04 + 紫色 05 + 靛色 06）**：Cloud 治理远程调用与流量，Security 用过滤器链把守认证授权，Spring AI 把大模型对话封装成 `ChatClient` + `Advisor` 链。
+- **动手闭环（琥珀 07）**：用几百行可运行的迷你 IoC / AOP / MVC / Boot 与真实源码交叉印证。
+
+> 💡 **读码先记这一句**：不必从头到尾硬啃——直接按图底部的「新手 / 面试 / 线上排障」三条路径挑主线读，效率翻倍。
+
+<!-- VISUAL:END root-panorama -->
+
+
 | 目录 | 内容 | 篇数 |
 | --- | --- | --- |
 | [`00-导读与学习路线`](00-导读与学习路线/README.md) | 先读这里：学习路线、引用约定、环境准备、自测清单 | 1 |
@@ -28,8 +43,9 @@
 | [`06-SpringAI`](06-SpringAI/README.md) | ChatClient 与模型抽象、工具调用与 RAG、MCP 与 Agent | 10 |
 | [`07-源码方法论与附录`](07-源码方法论与附录/README.md) | 手写迷你实现（4 个可运行示例）、四步读码法、断点清单 | 9 |
 | [`assets/source`](assets/source) | 905 份源码摘录（带行号），所有 `src:` 引用的唯一事实来源 | 905 |
+| [`assets/images`](assets/images) | 81 张 2x 高清中文源码原理图（覆盖全部 72 篇正文 + 9 篇总览/主题 README） | 81 |
 | [`examples/mini-frameworks`](examples/mini-frameworks/README.md) | 4 个单文件迷你框架 + 运行说明 | 4 |
-| [`tools`](tools) | `fetch-source.mjs` 抓源码、`list-jar.mjs` 列 jar 内路径、`check-doc.mjs` 校验正文 | 4 |
+| [`tools`](tools) | `fetch-source.mjs`、`list-jar.mjs`、`check-doc.mjs`、`render-diagrams.mjs`、`apply-visuals.mjs` | 7 |
 | [`_templates`](_templates) | 写作规范、agent 任务书（续写时用） | 2 |
 
 ### 1.1 依赖关系图
@@ -106,6 +122,10 @@ node tools/check-doc.mjs "03-MyBatis/00-总览"          # 也可以只查一个
 
 # 4) 校验器自身的单元测试（当前 7/7 通过）
 node --test tools/check-doc.test.mjs
+
+# 5) 重新生成高清中文源码原理图并同步写入正文（支持按模块名过滤）
+node tools/render-diagrams.mjs                 # 渲染全部 81 张 2x PNG 图解
+node tools/apply-visuals.mjs                   # 幂等同步图文拆解块到全部 81 篇文档
 ```
 
 `check-doc.mjs` 的退出码：`0` = 无错误（警告不影响），`1` = 有错误，`2` = 参数/路径问题。

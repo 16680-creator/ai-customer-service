@@ -47,6 +47,23 @@ Add a spring.config.import=configserver: property to your configuration.
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN cloud-08-config-pull -->
+![图解：ConfigData 时代 Config Client 配置拉取四步链](../../assets/images/04-cloud/08-config-client-configdata.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：4 步流水线直观展示 Boot 4 + Cloud 5 时代彻底抛弃旧 `bootstrap.yml` 后，如何借 `spring.config.import` 无缝把远端配置拉进 `Environment`。
+
+- **统一入口**：由 Boot `ConfigDataEnvironmentPostProcessor` 识别 `configserver:` / `nacos:` 前缀，路由给专属 `LocationResolver` 和 `Loader`。
+- **远端优先**：拉回的配置解析（含 `{cipher}` 自动解密）后插入高优先级 `PropertySource`，天然覆盖本地默认值。
+- **`optional:` 开关**：开发环境可加 `optional:` 容忍配置中心未启动；生产环境建议去掉，缺失配置直接快速失败！
+
+> 💡 **读码先记这一句**：不要再照着旧教程建 `bootstrap.yml` 了——新版统一写在 `application.yml` 的 `spring.config.import` 里即可。
+
+<!-- VISUAL:END cloud-08-config-pull -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -75,6 +92,8 @@ sequenceDiagram
     CDPP->>Env: 把 configserver:* 的 PropertySource 合并进 Environment
     Env-->>App: 后续 @Value / @ConfigurationProperties 都能读到远端值
 ```
+
+</details>
 
 **读图说明**：
 

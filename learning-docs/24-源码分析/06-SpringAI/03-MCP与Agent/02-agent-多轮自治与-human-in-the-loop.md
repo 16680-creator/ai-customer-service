@@ -42,6 +42,24 @@ if (ToolCallDecisions.isAwaitingDecision(resp.chatResponse())) {
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN ai-06-agent -->
+![图解：可控 Agent 架构——三道安全闸与 Human-in-the-Loop](../../assets/images/06-ai/06-agent-autonomy-hitl.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：Demo 级 Agent 很容易跑飞烧光 Token 甚至误删数据；图中四栏清晰展示了企业级可控 Agent 必备的三道安全闸与状态机治理方案。
+
+- **第一道闸（`ToolCallLimits`）**：硬限制最大自治轮次与单工具调用次数，触发上限自动兜底转人工，彻底杜绝死循环。
+- **第二道闸（`ConfirmationPolicy`）**：读操作自主执行，遇到退款/创建售后/取消订单等高危写操作**强制暂停挂起**，生成带超时的确认凭证卡片交由用户审批！
+- **第三道闸（`ToolCallDecisions` 续跑）**：校验确认凭证后以 `runId + action` 做幂等执行，结果回填对话续跑收尾。
+- **状态机 + 决策模型**：结合确定性状态机限制每步工具白名单，并全程落库 `AgentRun/AgentStep` 实现全链路可回放审计！
+
+> 💡 **读码先记这一句**：好 Agent 的评判标准不是“有多自由”，而是“**读操作极度聪明省心，写操作绝对可控安全**”！
+
+<!-- VISUAL:END ai-06-agent -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TB
     U["用户"] --> CC["ChatClient"]
@@ -62,6 +80,8 @@ flowchart TB
     TCA -->|"无 toolCalls 或 returnDirect"| ADVs
     DM["DecisionModel"] -.->|"程序化判断"| APP
 ```
+
+</details>
 
 **读图说明**
 

@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN ms-03-nacos -->
+![图解：Nacos 注册中心与配置中心在本项目中的双核心角色](assets/images/03-nacos-registry-config.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：一张双栏图把 Nacos 的两大职能分清：左边是“动态通讯录”（服务注册发现 + 下线剔除），右边是“云端配置库”（Shared 共享配置 + Namespace 隔离）。
+
+- **服务发现职能**：各服务启动连 8848/9848 上报 IP:Port；网关与 Feign 凭逻辑服务名动态拉取健康节点并感知上下线。
+- **配置中心职能**：本项目在 `tools/nacos-config/` 抽出了 `aics-shared.yml`（共享 MySQL/Redis/MQ 配置）与各服务专属配置，实现改配置无需重打包。
+- **Namespace 四维隔离**：用 `dev` / `test` / `staging` / `prod` 命名空间做物理级硬隔离，确保测试环境配置绝不会串到生产！
+
+> 💡 **核心记忆点**：Nacos 2.x/3.x 除了 8848 HTTP 端口，还依赖 `8848 + 1000 = 9848` 的 gRPC 端口，Docker/防火墙部署务必两个端口同时放行！
+
+<!-- VISUAL:END ms-03-nacos -->
+
+---
+
 ## 一、Nacos 在项目中的角色
 
 ```

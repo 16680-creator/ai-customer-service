@@ -135,6 +135,19 @@ miniboot.app.DemoApplication$NeverPresentConfiguration
 
 ## 1. 整体地图（先图后码）
 
+<!-- VISUAL:BEGIN mini-04-boot -->
+![图解：173 行写出 MiniBoot 5 个核心动作](../../assets/images/07-method/04-mini-boot-autoconfig.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：把 Spring Boot 令人眼花缭乱的自动配置压缩成 5 个朴素动作：读清单 → 跑条件 → 绑属性与装配 → 退让覆写 → 启动 JDK 内置 `HttpServer`！
+
+- **动作 1~2（读清单 + 跑条件）**：`ClassLoader.getResources()` 汇总 `mini-boot.imports`，逐个评估类存在/属性开关并打印精简版条件评估报告。
+- **动作 3~5（装配 + 内嵌服务）**：让自动配置类在用户 Bean 之后做 `@ConditionalOnMissingBean` 退让注册，最后直接拉起 JDK 自带 `HttpServer` 接入 `MiniMvc`！
+
+> 💡 **读码先记这一句**：零第三方依赖就能跑出一个“带自动配置、带属性绑定、带内嵌 Web 服务”的 MiniBoot，彻底祛除对 Spring Boot 的黑盒恐惧！
+
+<!-- VISUAL:END mini-04-boot -->
+
+
 ### 1.1 启动主线：从 `main` 到"服务器在监听端口"
 
 > 这张图画的是 **§0.2 的目标形态**（`MiniSpringApplication` 那一套 600 行）。仓库里真正能跑的 `MiniBoot.java` 只覆盖其中「先注册用户 bean（`C`）→ 逐个候选按**类**条件过滤（`D`→`E`/`F`）→ 实例化配置类、遇到用户 bean 就退让」这一段；`G` 的 `refresh()`、`H` 的路由表、`I`/`J` 的 HTTP 服务器**在示例里都没有**（示例连 `MiniBeanFactory` 都没有，`Context` 只有"注册 + 按类型取"）。

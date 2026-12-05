@@ -64,6 +64,20 @@ Order o = restTemplate.getForObject("http://order-service/orders/42", Order.clas
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN cloud-04-lb -->
+![图解：Spring Cloud LoadBalancer 三步 URI 重写与轮询策略](../../assets/images/04-cloud/04-loadbalancer-roundrobin.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：三步流水线讲透 `http://ai-cs-order/api/order` 如何被无感改写成真实机器 IP:Port，并重点标出无锁轮询中的位运算防溢出技巧。
+
+- **STEP 1 拿候选列表**：`ServiceInstanceListSupplier` 装饰链按需叠加缓存、健康检查与同可用区优先筛选。
+- **STEP 2 挑一台机器**：默认 `RoundRobinLoadBalancer` 用 `AtomicInteger.incrementAndGet() & Integer.MAX_VALUE` 防负数溢出后取模；也可像本项目一样自定义最少连接数策略！
+- **STEP 3 重写 URI 并埋点**：`reconstructURI` 替换主机名为真实 IP:Port，并通过 `LoadBalancerLifecycle` 统计实例耗时与在途连接。
+
+> 💡 **读码先记这一句**：面试高频细节：轮询计数器翻越 `Integer.MAX_VALUE` 变负数时，`Math.abs(Integer.MIN_VALUE)` 仍是负数，所以源码用 `& Integer.MAX_VALUE` 清零符号位！
+
+<!-- VISUAL:END cloud-04-lb -->
+
+
 ### 1.1 一次 `restTemplate.getForObject("http://order-service/...")` 的旅程
 
 ```mermaid

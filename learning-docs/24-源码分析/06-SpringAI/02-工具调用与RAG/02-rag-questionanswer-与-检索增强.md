@@ -62,6 +62,24 @@ String answer = chatClient.prompt()
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN ai-04-rag -->
+![图解：Spring AI 2.1 RetrievalAugmentationAdvisor 0–7 步 RAG 流水线](../../assets/images/06-ai/04-rag-7-step-pipeline.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：4 段 7 步模块化流水线全面替代旧版粗糙的 `QuestionAnswerAdvisor`，把「预检索改写 → 多路并行检索 → Rerank/决策过滤 → 防幻觉上下文增强」每个环节都做成可插拔组件。
+
+- **步骤 0~2（预检索）**：先压缩改写历史代词，再用 `MultiQueryExpander` 多视角扩写，解决用户提问口语化导致的向量召回率低问题。
+- **步骤 3~4（检索与合并）**：并发召回向量库/ES 并按 ACL 权限过滤，经 RRF 融合去重。
+- **步骤 5（2.1 后检索精排）**：通过 Rerank 或 2.1 新增的 `DecisionDocumentFilter` 剔除伪相关噪声文档。
+- **步骤 6~7（增强与溯源）**：`ContextualQueryAugmenter` 设定 `allowEmptyContext=false` 严防没查到资料时瞎编，并把引用文档写入上下文供前端展示溯源角标！
+
+> 💡 **读码先记这一句**：RAG 效果不好别急着换大模型——先对照图里 4 个阶段定位到底是「召回漏了（阶段 1~2）」、「噪声太多（阶段 3）」还是「提示词约束太松（阶段 4）」！
+
+<!-- VISUAL:END ai-04-rag -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
     U["用户: chatClient.prompt().user(q).advisors(rag).call()"] --> B["RetrievalAugmentationAdvisor.before()"]
@@ -80,6 +98,8 @@ flowchart TD
     M --> A["after(): metadata 放入 rag_document_context"]
     A --> OUT["ChatClientResponse"]
 ```
+
+</details>
 
 **读图说明**
 

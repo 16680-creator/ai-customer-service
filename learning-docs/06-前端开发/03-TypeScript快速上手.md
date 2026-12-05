@@ -6,6 +6,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN fe-03-ts -->
+![图解：TypeScript 静态类型系统、联合收窄与泛型契约](assets/images/03-typescript-type-system.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：TypeScript 就是“给 JS 装上 Java 式的编译期静态类型检查”，且编译完类型自动擦除成纯 JS 运行。图中对比核心类型工具，帮你直接对接后端 `Result<T>` 接口！
+
+- **接口契约 `interface` + 泛型 `<T>`**：完美映射后端统一返回 `interface Result<T> { code: number; message: string; data: T }`，写错字段名 IDE 秒级标红！
+- **联合类型与类型收窄**：`type Status = "WAIT_PAY" | "PAID" | "CANCELLED"` 替代魔法字符串；配合 `typeof`/`in` 判断自动收窄分支类型。
+- **`unknown` 替代 `any`**：`any` 会彻底关闭类型检查（危险的逃生门）；不确定外部返回类型时用 **`unknown`**，强制先做类型校验才能读取属性！
+
+> 💡 **核心记忆点**：TypeScript 是**结构化类型（鸭子类型）**：只要对象长相字段匹配 `User` 接口就兼容，不需要像 Java 那样显式写 `implements User`！
+
+<!-- VISUAL:END fe-03-ts -->
+
+---
+
 ## 一、为什么后端转型必须学 TS
 
 ### 1.1 纯 JS 的痛，后端人最先感到

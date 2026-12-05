@@ -6,6 +6,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN ms-01-springboot -->
+![图解：Spring Boot 在本项目中的分层架构与自动装配骨架](assets/images/01-springboot-core-layer.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：用一张三层流水线把 Spring Boot 的核心开发心智模型定住：三层架构职责边界、三大核心注解拆解以及全局统一 `Result<T>` 返回规范。
+
+- **分层铁律**：`Controller` 只做参数校验与路由转发；`Service` 承接业务逻辑与事务边界；`Mapper` 只做数据持久化。
+- **`@SpringBootApplication` 三合一**：`@SpringBootConfiguration`（配置源）+ `@ComponentScan`（扫业务 Bean）+ `@EnableAutoConfiguration`（按条件导入第三方装配）。
+- **统一返回与异常收口**：业务只抛 `BusinessException`，由 `ai-cs-common` 的 `GlobalExceptionHandler` 统一兜底包装为 `Result<T>`。
+
+> 💡 **核心记忆点**：Controller 层禁止直接操作 Mapper 或写复杂 SQL 拼装；Service 返回领域 DTO/VO，不要把 `Result` 污染到 Service 层！
+
+<!-- VISUAL:END ms-01-springboot -->
+
+---
+
 ## 一、Spring Boot 是什么？
 
 一句话：**Spring Boot = Spring 框架 + 自动配置 + 内嵌服务器 + Starter 依赖**

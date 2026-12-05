@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN fe-05-element-api -->
+![图解：Element Plus 表单校验与前后端联调完整链路](assets/images/05-elementplus-integration.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：看懂本项目 `ai-cs-frontend` 如何用 Element Plus 快速搭出订单、商品、知识库管理界面，并打通“表单校验 → 调接口 → Loading/报错提示 → 刷新列表”联调闭环。
+
+- **三大高频控件**：`el-table`（展示分页列表）、`el-form`（`rules` 声明校验 + `formRef.validate()` 拦截提交）、`el-dialog`（新增/编辑弹窗）。
+- **联调四步闭环**：① `loading.value = true` 防连点 → ② `try` 调用 `api/xxx.js` → ③ 成功 `ElMessage.success()` 关弹窗并重查列表 → ④ `finally { loading.value = false }` 保证按钮必恢复！
+- **Vite 代理消跨域**：开发期在 `vite.config.js` 把 `/api` 代理转发到网关 `http://localhost:8080`，前端代码只需写相对路径！
+
+> 💡 **核心记忆点**：点击提交按钮调用接口时**务必把按钮绑定 `:loading="submitting"` 并用 `try-finally` 复原**，这是防止前端手抖重复下单的第一道防线！
+
+<!-- VISUAL:END fe-05-element-api -->
+
+---
+
 ## 一、Element Plus 简介
 
 Element Plus 是 Vue 3 最流行的企业级 UI 组件库，提供 70+ 开箱即用的组件。

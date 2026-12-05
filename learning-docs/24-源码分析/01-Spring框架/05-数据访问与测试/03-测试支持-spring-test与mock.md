@@ -60,6 +60,23 @@ class DTest {
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN spring-data-03 -->
+![图解：Spring TestContext 框架原理——上下文缓存复用与 @MockitoBean 替换机制](../../assets/images/01-spring/19-spring-test-context-cache.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：上半部拆解 `SpringExtension`、`DefaultContextCache` 与 Spring 7 新标准 `@MockitoBean` 的内存结构，下半部给出测试套提速的三条实战铁律。
+
+- **为什么 100 个测试类不会重启 100 次容器**：`DefaultContextCache` 以 `MergedContextConfiguration` 为 Key 缓存最多 32 个已启动的 `ApplicationContext`，配置签名一致直接秒级复用！
+- **什么会击穿缓存**：不同的 `@ActiveProfiles`、`@TestPropertySource`、不同的 `@MockitoBean` 组合，以及滥用 `@DirtiesContext`，都会迫使重新拉起一套容器。
+- **Spring 7 / Boot 4 必知变化**：旧版 `@MockBean` 已彻底移除，统一迁入 `spring-test` 的 `@MockitoBean` / `@MockitoSpyBean`。
+
+> 💡 **读码先记这一句**：提速秘诀：纯逻辑单测别加 `@SpringBootTest`，集成测试把公共配置与 `@MockitoBean` 抽到统一基类以最大化命中容器缓存！
+
+<!-- VISUAL:END spring-data-03 -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
     T["@SpringBootTest 注解"] --> BS["@BootstrapWith<br/>SpringBootTestContextBootstrapper"]
@@ -84,6 +101,8 @@ flowchart TD
     HIT --> INJ["注入到测试实例"]
     PUT --> INJ
 ```
+
+</details>
 
 > **读图说明**：图分成三大块。左上角是**注解层**：`@SpringBootTest` 自己什么都不干，只是把"用哪个 Bootstrapper"和"用哪个 JUnit 扩展"声明出来。中间是**框架层**：Bootstrapper 负责"造 key"（`MergedContextConfiguration`）和"找监听器"，`SpringExtension` 负责把 JUnit 5 的生命周期回调转给 `TestContextManager`。右侧与下方是**缓存层**：`getApplicationContext()` 永远先问 `DefaultContextCache`，命中就直接返回，未命中才走 `SpringApplication.run`。最关键的箭头是 **B2→CACHE**：Bootstrapper 造出的 `MergedContextConfiguration` 直接就是缓存的 Map key，所以"改一行属性"就等于"换一个容器"。最下方的 BEFORE/AFTER 是 `@Transactional` 测试回滚与 `@Sql` 的挂载点——它们是 `TestExecutionListener`，与缓存层完全解耦。
 

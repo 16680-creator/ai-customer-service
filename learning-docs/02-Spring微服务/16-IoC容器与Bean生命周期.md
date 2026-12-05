@@ -13,6 +13,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN ms-16-ioc -->
+![图解：IoC 容器 refresh() 与 Bean 8 阶段生命周期（项目对照版）](assets/images/16-ioc-bean-lifecycle-practice.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：不讲晦涩抽象概念，直接把“谁帮你 `new` 的 `OrderService`、什么时候注进去 `Mapper`、什么时候套上 AOP 代理、什么时候触发销毁”画成清晰的 8 站图。
+
+- **容器核心动作**：`refresh()` 先扫包建好 `BeanDefinition`（图纸），再按图纸造对象、注入依赖、回调初始化钩子、包装 AOP 代理，最后放进单例池。
+- **依赖注入推荐姿势**：优先用**构造器注入**（搭配 Lombok `@RequiredArgsConstructor` + `private final` 字段），保证依赖不可变、不为空且能及早发现循环依赖！
+- **避开 6 个新手高频坑**：不要自己 `new Service()`（丢失注入与代理）、不要在构造器里用 `@Autowired` 字段（还没注入全是 `null`）、非静态内部类与多实现类未标 `@Primary`/`@Qualifier` 均会报错。
+
+> 💡 **核心记忆点**：本项目全仓广泛使用 `@RequiredArgsConstructor` + `private final XxxService` 写构造器注入——比到处贴 `@Autowired` 字段更简洁安全！
+
+<!-- VISUAL:END ms-16-ioc -->
+
+---
+
 ## ⚡ 30 秒速记卡（先背这个，再往下看推导）
 
 ```text

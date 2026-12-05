@@ -87,6 +87,23 @@ System.out.println(proxy.refund(42));
 
 ## 1. 整体地图（先图后码）
 
+<!-- VISUAL:BEGIN mini-02-aop -->
+![图解：153 行写出 MiniAOP 三步原理](../../assets/images/07-method/02-mini-aop-chain.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：三步拆解 153 行 `MiniAop.java` 如何把切点匹配、JDK 动态代理和游标递归责任链捏合在一起，一举击破 AOP 神秘感。
+
+- **STEP 1 切点筛选**：扫描自定义注解，按 `@Order` 排好命中的拦截器列表。
+- **STEP 2 造代理壳**：`Proxy.newProxyInstance` 接管全部接口调用，转入 `MiniMethodInvocation#proceed()`。
+- **STEP 3 核心 5 行递归**：靠 `++index` 在链上逐格推进并在栈帧回退时自动执行后置逻辑——`ReflectiveMethodInvocation` 去掉工程细节后正是这 5 行！
+
+> 💡 **读码先记这一句**：试着往 `MiniAop` 里加一个 `MiniTransactionInterceptor`（`try { proceed(); commit(); } catch { rollback(); }`），你就顺手复刻了 `@Transactional`！
+
+<!-- VISUAL:END mini-02-aop -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
   A["Advisor 列表<br/>切点注解 + 通知 + order"] --> B["AdvisedSupport<br/>按 order 排序"]
@@ -105,6 +122,8 @@ flowchart TD
   K -- 是 --> M["invokeJoinpoint()<br/>method.invoke(target, args)"]
   M --> N["返回值沿栈逐层回传<br/>每层都能看/改 args 与 ret"]
 ```
+
+</details>
 
 > 读图说明：这张图画的是 **§0.2 的目标形态**（有 Advisor、有两种代理）。仓库里的 `MiniAop.java` 只走了 `C -- 是 --> D` 那条 JDK 路线（外加 `F`~`M` 的链与最后反射调用），`B` 的排序与 `E` 的子类代理属于延伸示意。图里有三个需要你停下来看的地方。
 > 第一个是 `C` 节点——**"用哪种代理"不是在调用时决定的，而是在创建代理对象那一刻决定的一次性选择**；所以 `AopUtils.isJdkDynamicProxy()` 只在创建后才有意义。

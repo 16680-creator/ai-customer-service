@@ -34,6 +34,24 @@ try (InputStream in = Resources.getResourceAsStream(resource)) {
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN mybatis-01-arch -->
+![图解：MyBatis 启动期 + 运行期全景——四大核心对象与七大组件协作图](../../assets/images/03-mybatis/01-mybatis-four-objects.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：四列全景图把 MyBatis 从启动解析到运行执行拆得清清楚楚，每列正好对应四大核心对象之一，并明确标出各自的生命周期边界。
+
+- **SqlSessionFactory（应用级单例）**：持有全局唯一的 `Configuration` 与全部 `MappedStatement`，只负责开会话。
+- **SqlSession（请求/事务级，非线程安全）**：面向用户的门面，通过 `getMapper()` 造出 JDK 动态代理 `MapperProxy`。
+- **Executor（随会话同生共死）**：真正干活的执行引擎，负责二级缓存、一级缓存以及动态计算本次专属的 `BoundSql`。
+- **StatementHandler（每次 SQL 新建）**：协调 `ParameterHandler` 预编译绑参、向数据库执行 SQL、并由 `ResultSetHandler` 封装 Java 对象返回。
+
+> 💡 **读码先记这一句**：死记生命周期边界：`SqlSessionFactory`（单例） > `SqlSession`/`Executor`（请求级，禁共享） > `StatementHandler`/`BoundSql`（单次 SQL 临时对象）。
+
+<!-- VISUAL:END mybatis-01-arch -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TB
   subgraph START["启动期（一次性）"]
@@ -59,6 +77,8 @@ flowchart TB
   CFG -.被所有对象持有.-> E
   MS -.被所有对象持有.-> SH
 ```
+
+</details>
 
 **读图说明**：
 

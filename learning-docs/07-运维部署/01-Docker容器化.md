@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN ops-01-docker -->
+![图解：Docker 多阶段构建与 docker-compose 容器互访架构](assets/images/01-docker-compose-arch.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：用一张三段图彻底分清 Image / Container / Volume / Network，看懂本项目如何通过多阶段构建把镜像瘦身到极致，以及容器间如何直接用服务名互访！
+
+- **镜像 vs 容器**：Image 是只读类（模板），Container 是基于它跑起来的进程实例；配置与数据放宿主机或 **Volume**，删容器不丢数据！
+- **多阶段构建瘦身**：Builder 阶段带完整 Maven/JDK 编译打包，Runtime 阶段只拷 `app.jar` 进轻量 `jre-alpine`（体积减半且更安全）。
+- **Compose 同网桥互访**：`docker-compose` 自动创建默认 bridge 网络并内置 DNS——容器内配置写 **`mysql:3306` / `redis:6379` / `nacos:8848`**，切忌在容器里写 `localhost`（`localhost` 指容器自己！）！
+
+> 💡 **核心记忆点**：本地跑 Java 服务连 Docker 中间件用 `localhost:端口`；Java 服务也放进 Docker Compose 后连中间件必须改写服务名（如 `nacos:8848`）！
+
+<!-- VISUAL:END ops-01-docker -->
+
+---
+
 ## 零、先定位：Docker 在整套部署逻辑里的位置
 
 回忆 [02](./02-Kubernetes入门.md) 第零节那条 6 步链路，Docker 负责其中的 ②③④：

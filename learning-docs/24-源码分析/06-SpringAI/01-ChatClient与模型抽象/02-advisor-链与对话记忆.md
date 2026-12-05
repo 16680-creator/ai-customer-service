@@ -37,6 +37,23 @@ String r = chatClient.prompt()
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN ai-02-advisor -->
+![图解：Advisor 责任链洋葱模型与 Spring AI 2.1 Session Memory 演进](../../assets/images/06-ai/02-advisor-chain-session-memory.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：洋葱双轨图直观展示安全护栏、对话记忆、RAG、工具调用四个常见 Advisor 应该怎么排内外顺序，以及为什么 2.1 把旧 `ChatMemory` 迁向 `SessionService`。
+
+- **黄金内外顺序**：安全护栏（最外层，违规直接短路） < **对话记忆**（先把历史对话拼进来） < **RAG**（看到历史对话后才能准确改写代词做检索！） < **ToolCalling**（紧贴模型处理多轮工具循环） < `ChatModelCallAdvisor`。
+- **记忆双轨动作**：去程按 `conversationId` 捞出最近 N 轮对话注入 `Prompt`；回程等模型回答完毕，把本轮问答落盘回写存储。
+- **2.1 版本升级**：旧版 `ChatMemory` + `MessageChatMemoryAdvisor` 已标记 `@Deprecated`，新工程建议对齐 `SessionService` / Session Advisor！
+
+> 💡 **读码先记这一句**：多轮对话里用户问“那它包邮吗”，如果把 RAG 排在 Memory 外层，RAG 根本不知道“它”是谁——**Memory 的 order 必须小于 RAG**！
+
+<!-- VISUAL:END ai-02-advisor -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TB
     subgraph Outer["外层（order 小 → 先执行 before）"]
@@ -54,6 +71,8 @@ flowchart TB
     E -->|"有 tool_calls"| C
     E -->|"无 tool_calls"| F["返回 ChatClientResponse"]
 ```
+
+</details>
 
 **读图说明**
 

@@ -7,6 +7,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN java-07-io-netty -->
+![图解：BIO/NIO/多路复用对比、Netty 主从 Reactor 与 SSE 流式响应](assets/images/01-io-netty-sse.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：为什么 Gateway 网关、Redis、RocketMQ、Nacos 3 gRPC 全部底层押宝 Netty？图中从操作系统 I/O 模型一路讲到主从 Reactor 线程模型与 AI SSE 流式原理。
+
+- **三种 I/O 演进**：BIO 一连接一线程（易打满）；NIO 非阻塞轮询（空转耗 CPU）；**I/O 多路复用（epoll）**由内核通知哪些连接就绪，单线程轻松扛数万并发！
+- **Netty 主从 Reactor**：`BossGroup` 只负责 `accept` 新连接并分发；`WorkerGroup`（EventLoop 线程池）专职读写编码与 `ChannelPipeline` 业务处理。
+- **零拷贝 & SSE 流式**：`FileRegion#transferTo` 走 `sendfile` 减少内核态/用户态拷贝；HTTP 分块传输 `Transfer-Encoding: chunked` + `text/event-stream` 支撑本项目 AI 逐字打字机输出！
+
+> 💡 **核心记忆点**：Reactor 黄金铁律：**绝不可以在 Netty EventLoop IO 线程里执行阻塞操作**（如同步 JDBC/Thread.sleep），重阻塞逻辑务必甩给独立业务线程池！
+
+<!-- VISUAL:END java-07-io-netty -->
+
+---
+
 ## 一、三种 I/O 模型
 
 ### 1.1 BIO：一个连接一个线程

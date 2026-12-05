@@ -41,6 +41,23 @@ ps.close();
 
 ## 1. 整体地图
 
+<!-- VISUAL:BEGIN mybatis-05-executor -->
+![图解：Executor 继承/装饰体系与一级缓存命中/失效全景](../../assets/images/03-mybatis/05-executor-l1-cache.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：上半部看懂 `CachingExecutor` 装饰 `BaseExecutor` 及三种 JDBC 执行策略子类，下半部看清一级缓存 `PerpetualCache` 的命中键与清空边界。
+
+- **三层分工**：外层 `CachingExecutor` 管二级缓存；中间模板基类 `BaseExecutor` 管一级缓存 `localCache`；底层 `Simple`/`Reuse`/`BatchExecutor` 管具体 `Statement` 策略。
+- **一级缓存本质**：就是 `BaseExecutor` 里的一个 `HashMap`，由 6 要素组成的 `CacheKey` 命中后直接返回**同一个对象引用**！
+- **清空与 Spring 边界**：同会话内任何增删改、提交、回滚都会全量清空一级缓存；在 Spring 中若未开启 `@Transactional`，每次调 Mapper 都会新建并关闭会话，一级缓存不会跨调用复用。
+
+> 💡 **读码先记这一句**：批量插入大提速秘诀：用 `ExecutorType.BATCH` 开启批处理会话（结合 `rewriteBatchedStatements=true`），而不是在 `SIMPLE` 下循环单条插！
+
+<!-- VISUAL:END mybatis-05-executor -->
+
+
+<details>
+<summary>展开查看原始 Mermaid 文本图（可复制修改）</summary>
+
 ```mermaid
 flowchart TD
     A["SqlSession.selectList → executor.query(ms, param, rowBounds, handler)"] --> B["CachingExecutor.query（cacheEnabled=true 时最外层）"]
@@ -67,6 +84,8 @@ flowchart TD
     S -- "否" --> U["返回 list"]
     T --> U
 ```
+
+</details>
 
 读图说明：
 
