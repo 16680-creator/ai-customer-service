@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN perf-05-sql-explain -->
+![图解：EXPLAIN type 等级阶梯、Extra 关键值判读与索引失效八场景对照](assets/images/05-sql-explain-tuning.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：拿到一条慢 SQL 只会「加索引」是不够的。这张图把 EXPLAIN 的 type 等级阶梯、Extra 关键值好坏对照、索引失效八场景摆在一起，配合 `orders` 表的真实索引现场给出改法性价比排序。
+
+- **固定动作四看**：`type` 是否 ALL → `rows` 是否远大于结果集 → `key` 是否 NULL → `Extra` 有无 `Using filesort` / `Using temporary`；改法性价比：加/改索引 > 改写 SQL > 应用层缓存 > 升级硬件。
+- **Extra 是好坏判官**：`Using index`（覆盖索引零回表 ✅）、`Using index condition`（ICP ✅）、`Using where`（中性）、`Using filesort` / `Using temporary` / `Using join buffer (BNL)`（❌ 都要改）。
+- **本项目标准练习**：`listOrders` 的 `WHERE user_id=? ORDER BY create_time DESC` 是 `ref + Using filesort`，加联合索引 `(user_id, create_time)` 即可消除 filesort。
+
+> 💡 **核心记忆点**：索引失效第一嫌疑永远是**列上套了函数或发生隐式类型转换**：`YEAR(create_time)=2026` 与 `order_no=202601`（列是 varchar）都会让索引直接失效。
+
+<!-- VISUAL:END perf-05-sql-explain -->
+
+---
+
 ## 一、先给结论：拿到一条慢 SQL 的固定动作
 
 ```

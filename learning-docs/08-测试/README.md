@@ -4,6 +4,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN test-00-readme-layers -->
+![图解：测试分层金字塔、FIRST 原则与 JaCoCo 覆盖率门禁](assets/images/00-test-layering-and-gate.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：这张图把本模块的测试观压成一条流水线：最上面是金字塔比例（单元 : 集成 : E2E ≈ 70 : 20 : 10），中间是让测试「不腐化」的四条约束（FIRST 原则、三段式命名、Given-When-Then、Mock 外部依赖），最底下是 `mvn verify` 上的 JaCoCo 门禁——覆盖率只是及格线，不是质量。
+
+- **分层决定成本**：Service 单元测试用 Mockito 覆盖业务逻辑与异常分支，Controller 单元测试直接调用验证委托与返回结构，集成测试用 H2 + Embedded Redis 覆盖跨 Service 协作；越往上越慢越少。
+- **命名与结构是给未来的人看的**：方法名三段式 `方法名_场景_预期结果`，用例正文按 Given-When-Then 三段写，失败时一眼能定位是前置、动作还是断言错了。
+- **门禁只是下限**：JaCoCo 0.8.11 在 `mvn clean verify` 卡 `PACKAGE LINE COVEREDRATIO` 最低 0.60；但没有断言的测试也能刷出 100% 覆盖率——覆盖率是必要条件，不是质量。
+
+> 💡 **核心记忆点**：记住这句话：**100% 覆盖率 ≠ 高质量**。真正要防的是「断言缺失」和「Flaky 用例」——前者让测试永远绿，后者让团队开始忽略红灯。
+
+<!-- VISUAL:END test-00-readme-layers -->
+
+---
+
 ## 📚 章节导航
 
 | 章节 | 核心内容 | 难度 | 适用场景 |

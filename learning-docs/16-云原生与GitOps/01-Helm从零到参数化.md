@@ -6,6 +6,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN cloud-01-helm -->
+![图解：Helm Chart 结构、values 覆盖链与多环境 overlay 渲染流程](assets/images/01-helm-values-override-chain.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：Helm 解决的是**重复与漂移**：8 份 manifest 骨架 87% 相同，改一个探针参数要改 8 次；`product-service.yaml` 因为「另一个 team 写的」连 namespace 都不同。图里是一条完整的渲染链：**Chart 模板 + values 覆盖链 → `helm template` 渲染出与现状等价的 8 份清单 → dev/prod overlay 只需改 values**。
+
+- **values 覆盖链是核心心智模型**：`values.yaml`（默认值）→ `-f values-prod.yaml`（环境差异）→ 更后的 `-f` 文件 → `--set`（临时覆盖），**后者覆盖前者**；查真实生效值用 `helm get values <release> -a`，别靠猜。
+- **8 个服务放一个 chart 用 `range` 渲染**：把服务名、端口、镜像 tag、资源档、探针类型抽成 `services.<name>.*`；`_helpers.tpl` 收敛 `fullname` / `labels` / `image` 等公共片段，避免每份模板各写一遍。
+- **多环境 overlay 只改 values 不改模板**：`values-dev.yaml` 与 `values-prod.yaml` 的差异就是「副本数、资源档、镜像 tag、日志级别」四类；上线前用 `helm template | diff` 看渲染结果差异，`helm lint` 查语法，`helm upgrade --atomic --wait` 保失败自动回滚。
+
+> 💡 **核心记忆点**：**镜像 tag 不要用 `latest`**：`latest` 让「回滚到上一版」失去意义（上一版已经被覆盖）。生产建议 tag 用 `BUILD_NUMBER`（本项目 Jenkins 已在用 `${params.VERSION ?: env.BUILD_NUMBER}`）。
+
+<!-- VISUAL:END cloud-01-helm -->
+
+---
+
 ## 一、为什么需要 Helm：先量化现状的重复度
 
 对 8 份 manifest 逐份比对（全部读过，非抽查）：

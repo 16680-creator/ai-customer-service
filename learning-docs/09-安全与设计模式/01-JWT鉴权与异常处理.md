@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN sec-01-jwt-flow -->
+![图解：JWT 登录签发到网关校验的时序流程，以及统一返回体与全局异常处理出口](assets/images/01-jwt-auth-sequence.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：这张时序图走完一条完整的认证链路：登录校验密码 → `JwtUtil.generateToken` 签发 → 前端存 localStorage → 带 `Authorization: Bearer` 请求 → 网关验证并解析身份转发；右半部分画出所有异常出口如何收敛到 `GlobalExceptionHandler` 并返回统一 `Result<T>` 结构。
+
+- **JWT 是三段结构**：Header（`alg: HS256`）/ Payload（`sub: 100, role: admin`）/ Signature（密钥签名）。无状态、不可篡改（改一个字节签名就失效），因此服务端不需要 Session——这也是微服务不引入 `UserDetailsService` + Session 的原因。
+- **工具类与默认值的风险**：`JwtUtil` 的 `DEFAULT_SECRET` 与 `DEFAULT_EXPIRATION`（24h）必须是兜底而非生产值；`SECRET` 至少 32 字符。生产环境密钥要走 Nacos 或环境变量，不能留在代码里。
+- **异常出口必须统一**：`BusinessException` → 业务提示、`MethodArgumentNotValidException` → 参数错误（400）、`Exception` 兜底 → 「系统繁忙，请稍后重试」；配合 `ResultCode`（SUCCESS 200 / FAIL 500 / UNAUTHORIZED 401 / FORBIDDEN 403 / NOT_FOUND 404 / PARAM_ERROR 400）让前端零改动。
+
+> 💡 **核心记忆点**：一句话记住认证与授权的分工：**认证回答「你是谁」（网关验 JWT，失败 401），授权回答「你能做什么」（服务查角色，失败 403）**——401 与 403 不能混用，否则前端无法区分「该重新登录」还是「该提示无权限」。
+
+<!-- VISUAL:END sec-01-jwt-flow -->
+
+---
+
 ## 一、认证与授权
 
 ```

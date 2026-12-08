@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN test-05-loadtest -->
+![图解：k6 与 JMeter 分工、两个压测脚本的模型设计、以及压测期间的观测联动](assets/images/05-loadtest-k6-jmeter.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：压测在这份文档里不是「跑一下看数字」，而是给现有参数找数据背书：网关 `replenish-rate=5/burst=10`、SSE 的 `TimeLimiter` 30s/60s、JVM 水位。k6 负责高频回归进 CI，JMeter 负责给测试团队编排业务流；压测期间必须同时看指标，否则数字没有解释力。
+
+- **限流脚本用 `constant-arrival-rate` 是刻意的**：固定到达率（rate 30、timeUnit 1s、duration 30s、preAllocatedVUs 20、maxVUs 50）保证「每秒 30 个请求」不随响应变慢而下降——否则系统一慢，VU 池被占满，实际压力反而变小，测出来的拐点是假的。
+- **SSE 脚本的容量单位是并发连接数不是 RPS**：`ramping-vus` 20 VU，阈值 `http_req_waiting p95 < 2000`（≈首 token TTFB）、`http_req_duration p95 < 15000`；429 比例可反推放行水位（理论值：突发 10 + 5/s × 时长）。
+- **JMeter 走完整业务流**：50 线程 / Ramp-Up 10s / Loop 10，登录取 `$.data.token`，下单断言 `$.code == 200`，看聚合报告四列（Samples / Average·p95 / Throughput / Error%）——它验证的是链路正确性，k6 验证的是容量。
+
+> 💡 **核心记忆点**：压测数字只有配上观测才有意义：`http_server_requests_seconds`、Resilience4j 断路器状态、网关限流拒绝数、JVM GC、Tempo Trace —— 没有这些，「p95 变高」只是一句话，无法归因。
+
+<!-- VISUAL:END test-05-loadtest -->
+
+---
+
 ## 一、为什么压测、压什么
 
 没有基线数据时，"系统扛不扛得住"全靠感觉。本项目至少三个参数该有数据背书：

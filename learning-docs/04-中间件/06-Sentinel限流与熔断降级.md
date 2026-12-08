@@ -2,6 +2,22 @@
 
 > 2026-08 落地记录：chat 服务接入 Sentinel，AI 对话接口入口限流（WarmUp 预热 + QPS 流控）。
 
+<!-- VISUAL:BEGIN mw-06-sentinel -->
+![图解：Sentinel 从请求入口到业务方法的多层限流拦截链](assets/images/06-sentinel-flow-guard.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：把一次 `/chat/send` 请求被 Sentinel 拦下的全过程拆成层：先过 AOP 切面识别资源，再查流控规则（含预热），超阈值直接走 blockHandler 返回 429。
+
+- **Sentinel 与 Resilience4j 分工不同**：Sentinel 管**入口**（QPS/线程数、热点参数、系统自适应），Resilience4j 管**调下游**（熔断、超时、重试）；chat 两个都用，是两层不同保护。
+- **资源声明靠注解**：`@SentinelResource(value = "chat-send", blockHandler = "chatSendBlocked")`，由 `SentinelResourceAspect` AOP 织入，资源名不要和 URL 拦截资源重名，否则统计分裂。
+- **规则集中注册**：`SentinelFlowConfig` 用 `@PostConstruct` 调 `FlowRuleManager.loadRules(...)`；`chat-send` QPS≤10 且 `CONTROL_BEHAVIOR_WARM_UP` 预热 10s，`chat-rag` QPS≤5。
+- **限流响应要语义正确**：blockHandler 签名 = 原方法签名 + 末尾 `BlockException` 参数，返回 `TOO_MANY_REQUESTS`（429），绝不是 500。
+
+> 💡 **核心记忆点**：预热（Warm Up）是保护 LLM 的关键：冷启动时连接池和模型缓存都是空的，直接放满 QPS 会把首次请求全部打超时。
+
+<!-- VISUAL:END mw-06-sentinel -->
+
+---
+
 ## 一、为什么需要 Sentinel（与 Resilience4j 的分工）
 
 | 维度    | Sentinel（SCA）                | Resilience4j（本网关/chat 原有） |

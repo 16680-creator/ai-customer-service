@@ -5,6 +5,22 @@
 
 ---
 
+<!-- VISUAL:BEGIN mw-17-caffeine -->
+![图解：Caffeine 四个配置旋钮与 L1+L2 两级缓存的读写及失效广播路径](assets/images/17-caffeine-two-level-cache.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：本地缓存快在「零网络 RTT、零序列化」，代价是每台机器各一份副本。上半区是 Caffeine 的四个旋钮，下半区是 L1 + L2 + 失效广播如何把一致性补回来。
+
+- **延迟账要算清**：Caffeine 命中约 100ns，Redis 命中约 1ms，MySQL 主键查 5~10ms，RAG 全链路是秒级——只有「每请求都读、读放大严重」的元数据才值得上本地缓存。
+- **W-TinyLFU 比 LRU 聪明**：新键先进窗口区试用，淘汰候选之间比频率（Count-Min Sketch 省内存），频率随时间衰减让老热点让位——解决 LRU 被批量扫描污染与 LFU 的怀旧问题。
+- **四个旋钮各有坑**：`maximumSize`/`maximumWeight`（大对象必须用 weigher 否则 OOM）、`expireAfterWrite`（最终寿命）、`refreshAfterWrite`（过期后第一次读先回旧值再异步刷新，冷键不刷）、`recordStats`（上线必开）。
+- **Spring Cache 抽象兑现红利**：把 `RedisCacheManager` 换成 `CaffeineCacheManager`，业务侧 `@Cacheable` 注解一行不改；`LoadingCache.get` 对同 key 并发只回源一次，天然防击穿。
+
+> 💡 **核心记忆点**：两级缓存 = Caffeine（L1 纳秒）+ Redis（L2 毫秒）+ 失效广播；本项目的广播通道直接复用 RocketMQ，候选位置是每次对话都要查的 `HotQaCacheService` / `SemanticCacheService`。
+
+<!-- VISUAL:END mw-17-caffeine -->
+
+---
+
 ## ⚡ 30 秒速记卡
 
 ```text

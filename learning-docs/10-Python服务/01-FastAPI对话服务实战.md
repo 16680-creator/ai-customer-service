@@ -6,6 +6,23 @@
 
 ---
 
+<!-- VISUAL:BEGIN py-01-fastapi-request-flow -->
+![图解：FastAPI 对话服务从 ASGI 入口到 SSE 分帧返回的完整请求链路与 Java 对照](assets/images/01-fastapi-chat-request-flow.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：把 `ai-cs-py-chat` 薄到极致的四层结构摊开成一次真实请求：uvicorn 事件循环 → Pydantic 校验 → 依赖注入单例 → AsyncOpenAI 调用 → SSE 逐帧输出，并在每一步标出与 Spring Boot 的对应关系。
+
+- **没有 IoC 容器**：FastAPI 的单例就是模块级函数 + `@lru_cache`（`get_settings()` / `get_chat_service()`），测试时用 `monkeypatch.setattr` 替换工厂即可注入 `FakeLLM`——等价于 Java 的 `@MockitoBean`。
+- **Pydantic 即校验**：请求体类型注解自带校验，非法输入自动返回 422，不需要写任何 `@Valid` 注解；`/docs` 的 OpenAPI 文档也是框架原生生成。
+- **SSE 三要点**：`data: ` 前缀 + `
+
+` 分帧、`data: [DONE]` 结束哨兵、`X-Accel-Buffering: no` + `Cache-Control: no-cache` 防中间层缓冲把流攒成一坨；帧内 JSON 用 `ensure_ascii=False` 直出中文。
+
+> 💡 **核心记忆点**：Python 异步生成器 `async for ... yield` 就是 Java 的 `Flux<String>`；`AsyncOpenAI` 就是 `OpenAiChatModel`——协议相同，语义零翻译，这就是 OpenAI 兼容协议的价值！
+
+<!-- VISUAL:END py-01-fastapi-request-flow -->
+
+---
+
 ## 一、为什么项目里要有一个 Python 服务
 
 | 问题 | 回答 |

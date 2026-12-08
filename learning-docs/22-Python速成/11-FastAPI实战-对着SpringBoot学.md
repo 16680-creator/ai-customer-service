@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN py-11-fastapi -->
+![图解：FastAPI 五层结构与 Spring Boot 分层、注解、IoC、异常处理、SSE 的逐项对照](assets/images/11-fastapi-vs-springboot.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：这一篇是最能直接迁移的：FastAPI 的路由层、Schema、Service、配置、异常处理与 Spring Boot 一一对应。**唯一真正需要转变的是没有 IoC 容器**——依赖靠模块级单例函数与显式传参，而不是 `@Autowired`。
+
+- **五层结构照抄 Spring Boot**：`main.py`（启动类）、`api/`（Controller）、`schemas/`（DTO + 校验）、`services/`（Service）、`core/`（基础设施），再加 `tests/`；`create_app()` 工厂函数让测试能换配置。
+- **Pydantic 是最大效率来源**：一个 `BaseModel` 同时承担 `@RequestBody`、Bean Validation、类型转换和 OpenAPI 文档生成，四件事一次做完。
+- **SSE 与优雅停机要额外注意**：流式用 `StreamingResponse(media_type="text/event-stream")` 对应 `Flux<ServerSentEvent>`；没有 `@Transactional`，事务边界靠 `@contextmanager` 自己包。
+
+> 💡 **核心记忆点**：别在 Python 里复刻 Spring：不需要 `@Service`/`@Component`/`@Autowired`，不需要接口层，也不需要 `application.yml`——`pydantic-settings` 读 `.env` 加上模块级单例就是最地道的做法。
+
+<!-- VISUAL:END py-11-fastapi -->
+
+---
+
 ## 一、整体对照（先建立全景）
 
 ```text

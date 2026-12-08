@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN db-01-mysql-core -->
+![图解：MySQL 索引最左前缀与 EXPLAIN 判读、事务隔离级别对照](assets/images/01-mysql-index-and-transaction.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：这篇只解决两件事：**查询为什么快（索引 + EXPLAIN）** 和 **并发为什么不出错（事务 + 隔离级别）**。图中把「最左前缀怎么用」与「四级隔离各挡掉什么」放在一页对照。
+
+- **索引的本质是 B+ 树定位**：`idx_user_status(user_id, status)` 只能被 `user_id` 或 `user_id AND status` 命中，跳过首列（只查 `status`）直接全表扫。
+- **EXPLAIN 三字段定生死**：`type` 看是否 ALL（最好到 const）、`rows` 看预估扫描行数、`Extra` 里 `Using index` 是覆盖索引而 `Using filesort` 要优化。
+- **MySQL 8.0 默认 REPEATABLE READ**：靠 MVCC + 间隙锁挡掉脏读/不可重复读与大部分幻读；SERIALIZABLE 最安全也最慢。
+
+> 💡 **核心记忆点**：慢 SQL 四板斧：别 `SELECT *`、别对索引列套函数（`YEAR(create_time)`）、别大偏移 `LIMIT 100000,20`（换 `id > ?` 游标分页）、先看 EXPLAIN 再改。
+
+<!-- VISUAL:END db-01-mysql-core -->
+
+---
+
 ## 一、MySQL 在项目中的角色
 
 ```

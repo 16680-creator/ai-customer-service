@@ -6,6 +6,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN cloud-05-mesh -->
+![图解：本项目三层治理栈全景与 Service Mesh 的职责边界矩阵](assets/images/05-servicemesh-boundary.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：本篇的结论是**暂不引入 Service Mesh**，但要给得出理由与触发条件。图里自上而下是本项目已有的三层治理栈，右侧是 Mesh 能补的三个增量与三个代价——判断依据是「基础设施层几乎空缺」这个事实，而不是「Mesh 好不好」。
+
+- **已有治理栈三层**：南北向入口 `ai-cs-gateway`（自研 AuthFilter + RateLimitFilter 令牌桶/滑动窗口）；应用内治理（Sentinel 熔断限流、Resilience4j 模型路由重试超时、Feign CircuitBreaker）；基础设施层 Nacos 注册发现与负载均衡（24 处注入点）。
+- **Mesh 的四大招牌与两种形态**：mTLS（SPIFFE 证书，PERMISSIVE → STRICT → DISABLE 灰度路径）、金丝雀（DestinationRule + VirtualService 权重）、流量镜像、故障注入；形态是 sidecar（每 Pod 注入 envoy，~0.1C/128Mi，跟随 Pod 重启升级）vs Ambient（每节点 ztunnel L4 + 按需 waypoint L7，节点级升级业务无感）。
+- **重叠与互补要分清**：网关限流 vs Mesh 限流重叠；Sentinel 熔断 vs Mesh 熔断重叠；**mTLS、实例级摘除、流量层灰度是本项目完全没有的**——但这三条恰好也能用 NetworkPolicy + 应用层灰度以更低代价实现。
+
+> 💡 **核心记忆点**：引入 Mesh 的三个真实代价：**资源开销**（每 Pod +0.1C/128Mi × 11 服务）、**排障复杂度**（多一层代理，链路变长、抓包变难）、**升级耦合**（sidecar 模式升级跟随 Pod 重启）。只有当「多语言服务 + 强合规 mTLS + 频繁流量实验」同时成立时才值得。
+
+<!-- VISUAL:END cloud-05-mesh -->
+
+---
+
 ## 一、ServiceMesh 是什么：sidecar vs ambient
 
 Mesh 把"服务间通信"（路由、重试、mTLS、观测）从应用进程挪到基础设施层：

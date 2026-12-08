@@ -17,6 +17,22 @@
 
 ---
 
+<!-- VISUAL:BEGIN mw-12-kafka-dual -->
+![图解：MessagePublisher 抽象层下 RocketMQ 与 Kafka 双栈切换的完整装配结构](assets/images/12-kafka-rocketmq-dual-stack.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：引入 Kafka 不是为了替换 RocketMQ，而是让「换 MQ」不再伤筋动骨：业务只依赖 `MessagePublisher` 接口，由 `aics.mq.type` 决定装配哪套实现，消费逻辑只有一份。
+
+- **生产者只认识接口**：`send(topic, key, payload)` / `sendDelayed(...)` / `brokerType()`；`key` 在 RocketMQ 落地为 Tag（拼成 `topic:tag`），在 Kafka 落地为 Record Key（决定分区）。
+- **三层条件缺一不可**：`@ConditionalOnClass`（没引 MQ 的服务不报错）+ `@ConditionalOnBean`（类在 ≠ Bean 在，`RocketMQTemplate` 要求 name-server 与 producer.group 都配）+ `@ConditionalOnProperty`（两个实现同时装配会注入歧义）。
+- **消费端双监听器条件装配**：`WorkOrderListener`（`@RocketMQMessageListener`）与 `WorkOrderKafkaListener`（`@KafkaListener`）同一时刻只有一个成为 Bean，两者都把消息喂给同一个 `WorkOrderMessageHandler`。
+- **死信能力要自己补齐**：RocketMQ Broker 内建 `%RETRY%`/`%DLQ%`；Kafka 需 `DefaultErrorHandler` + `DeadLetterPublishingRecoverer` 造出 `<topic>-dlt`，幂等键也从 `msgId` 换成 `topic-partition-offset`。
+
+> 💡 **核心记忆点**：双栈验收标准只有一条：**同一条业务路径在两种 Broker 上产生完全相同的状态流转**（`NEW → DONE`，失败时 `NEW → FAILED → 重推 → DONE`）。
+
+<!-- VISUAL:END mw-12-kafka-dual -->
+
+---
+
 ## 一、为什么已经有 RocketMQ 了还要引入 Kafka
 
 先明确一个容易走偏的结论：**引入 Kafka 不是为了替换 RocketMQ，而是为了让「换 MQ」这件事不再是一次伤筋动骨的重构。**

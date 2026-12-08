@@ -3,6 +3,22 @@
 > 2026-08 落地记录：支付成功通知从「同步 Feign 回调」改造为「RocketMQ 事务消息」；
 > notify 消费者显式重试次数，死信可观测。
 
+<!-- VISUAL:BEGIN mw-08-tx-msg -->
+![图解：RocketMQ 事务消息半消息、本地事务、事务回查与死信队列的完整时序](assets/images/08-rocketmq-transaction-dlq.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：支付成功通知从「同步 Feign 回调」改成「事务消息」后，一致性靠三步闭环：发半消息、执行本地事务、Broker 定时回查兜底；消费失败则沿重试链滑向死信。
+
+- **半消息对消费者不可见**：先发半消息占位，再执行本地事务 `markSuccess`；成功 `COMMIT_MESSAGE` 转可见，失败 `ROLLBACK_MESSAGE` 直接丢弃。
+- **回查解决「本地事务未决」**：应用宕机时 Broker 定时回调 `checkLocalTransaction`，按支付流水状态二次判定——SUCCESS→COMMIT、PENDING→UNKNOWN、CLOSED→ROLLBACK。
+- **不变式是「流水落库成功 ⇒ 消息必达 order」**：order 侧 `confirmPay` 幂等，构成「至少一次投递 + 幂等消费」。
+- **死信是重试耗尽的终点**：消费失败 → 递增间隔重试 → `%RETRY%notify-consumer-group` → 重试次数耗尽 → `%DLQ%notify-consumer-group`，需人工补数据重发。
+
+> 💡 **核心记忆点**：回查必须允许返回 UNKNOWN：本地事务可能还在执行（慢查询/长事务），直接 COMMIT 或 ROLLBACK 都可能误判。
+
+<!-- VISUAL:END mw-08-tx-msg -->
+
+---
+
 ## 一、事务消息解决什么问题
 
 支付成功后要通知 order 确认订单。旧链路的问题：

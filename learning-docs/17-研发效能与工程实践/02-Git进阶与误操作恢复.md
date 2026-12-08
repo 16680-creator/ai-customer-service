@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN eff-02-git-rescue -->
+![图解：Git 误操作急救四步流程与八个沙盒场景处置](assets/images/02-git-rescue-pipeline.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：误操作恢复的核心不是背命令，而是顺序：先停手、再用 reflog 定位现场、然后按场景选最小破坏的武器、最后验证并清理。仓库里 `db800ed` / `be28767` 的占位标题与 `ca34864` 的 GBK 乱码，都是真实事故证据。
+
+- **两条保命原则**：任何破坏性命令前先 `git status` + `git log --oneline -5`；`--force` 一律换成 `--force-with-lease`，避免覆盖别人推送。
+- **定位靠 reflog**：`reset --hard` 之后、误删分支之后，reflog 里仍保留 sha，这是所有恢复手段的共同入口；`bisect` 则是「找引入问题的那次提交」。
+- **场景化处置**：提交错分支用 `reset --soft` + stash，改最近一次用 `--amend`，多提交合并用 `rebase -i`，`stash pop` 冲突时 stash 仍在需手动 `drop`。
+
+> 💡 **核心记忆点**：只要 reflog 还没过期（默认 90 天），**几乎所有「删掉了」都是「还能找回来」**；真正不可恢复的只有未提交的工作区改动。
+
+<!-- VISUAL:END eff-02-git-rescue -->
+
+---
+
 ## 一、总原则与急救速查
 
 **两条保命原则：**

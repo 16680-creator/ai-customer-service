@@ -5,6 +5,22 @@
 
 ---
 
+<!-- VISUAL:BEGIN mw-13-nginx -->
+![图解：Nginx 反向代理的四个核心指令、进程模型与三层限流分工](assets/images/13-nginx-reverse-proxy.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：本仓 `deploy/` 里没有任何 Nginx/Ingress，流量是「客户端 → K8s Service → Gateway」。但 Nginx 是部署岗 JD 的默认词，这张图把它的位置、四核心词与三层限流分工画清楚。
+
+- **反向代理站在服务端一侧**：客户端只知道它，不知道后面有哪些服务器；正向代理站在客户端一侧，替客户端出门办事。
+- **master-worker + epoll 是高并发底座**：master 读配置绑端口并 fork worker，worker 单线程事件循环「谁就绪处理谁」，线程数不随连接数增长；平滑重启时新旧 worker 并存，旧的处理完存量连接再退。
+- **四个核心词**：`server` 虚拟主机、`location` 路由规则、`upstream` 上游池、`proxy_pass` 转发动作；`limit_req` 漏桶做入口粗粒度限流（`rate=20r/s burst=40 nodelay`）。
+- **三层限流本项目已有后两层**：Nginx 入口（❌ 未部署）→ Spring Cloud Gateway 路由级令牌桶（✅ `replenish-rate=5/burst=10`）→ Sentinel 接口级（✅ `SentinelFlowConfig`）。
+
+> 💡 **核心记忆点**：SSE/WebSocket 过 Nginx 必须透传 `Upgrade`/`Connection` 头并调大 `proxy_read_timeout`（默认 60s 会掐断长连接）——这与网关层的透传要求是同一件事在不同层的重演。
+
+<!-- VISUAL:END mw-13-nginx -->
+
+---
+
 ## ⚡ 30 秒速记卡
 
 ```text

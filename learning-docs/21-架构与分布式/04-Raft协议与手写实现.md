@@ -6,6 +6,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN arch-04-raft -->
+![图解：Raft 选主投票时序、日志复制与提交推进流程](assets/images/04-raft-flow.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：Raft 把共识拆成三个可理解的子问题：**选主**（谁来当 Leader）、**日志复制**（Leader 怎么让 Follower 一致）、**安全性**（为什么不会选出一个丢数据的 Leader）。掌握这三个就能手写一个可跑版本。
+
+- **选主 4 步与投票 3 条件**：Follower 超时变 Candidate → term+1 → 给自己投一票并拉票 → 收到多数派变 Leader。投票条件是 term ≥ 对方、自己本 term 还没投过、**日志至少一样新**（最后一条的 term 大于，或 term 相同且更长）。
+- **日志复制 6 步**：Leader 追加日志 → 发 AppendEntries（带 prevLogIndex/Term）→ Follower 一致性检查 → 不一致则 Leader 递减 `nextIndex` 重试 → 多数派复制后推进 `commitIndex` → 提交后应用到状态机。
+- **安全性三条**：选举限制（日志不够新不给票）、日志匹配（同一 index+term 的日志内容与前缀完全相同）、**只提交当前 term 的日志**（避免旧 term 日志被多数派提交后又被覆盖）。
+
+> 💡 **核心记忆点**：手写时最易漏的两点：持久化三字段（`currentTerm` / `votedFor` / `log[]`）必须落盘；`commitIndex` 只能推进到**当前 term** 的条目，再靠日志匹配间接提交旧 term 日志。
+
+<!-- VISUAL:END arch-04-raft -->
+
+---
+
 ## 一、为什么是 Raft
 
 Paxos 理论强但难懂难实现。Raft 做了三件事：

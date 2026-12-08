@@ -5,6 +5,22 @@
 
 ---
 
+<!-- VISUAL:BEGIN mw-03-es -->
+![图解：MySQL LIKE 全表扫描与 Elasticsearch 倒排索引检索的对比](assets/images/03-es-vs-mysql-search.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：同样是「搜商品」，MySQL 只能全表扫描逐行比对，ES 靠倒排索引把「词 → 文档」预先建好，再叠加 bool 查询的评分与过滤分工。
+
+- **概念对照秒记**：Database=Index、Row=Document、Column=Field、Schema=Mapping、SQL=DSL；Type 在 7.x 后已废弃。
+- **字段类型决定能不能搜**：`text` 走分词（商品名/描述，用 `ik_max_word` 建索引、`ik_smart` 查），`keyword` 精确匹配（分类/状态）。
+- **bool 三兄弟分工**：`must` 参与相关性评分，`filter` 不评分且可缓存（更快），`should` 只是加分项——价格区间、上下架状态一律放 `filter`。
+- **三索引各司其职**：`product_index` 商品搜索、`knowledge_index` RAG 检索、`suggest_index` 联想与热词；数据同步推荐异步 MQ，最可靠是 Canal 监听 Binlog。
+
+> 💡 **核心记忆点**：`multi_match` 里写 `["name^3","description"]` 就是给标题加权 3 倍——相关性调优第一步永远是字段权重，不是换分词器。
+
+<!-- VISUAL:END mw-03-es -->
+
+---
+
 ## 一、为什么需要 Elasticsearch？
 
 ```

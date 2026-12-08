@@ -4,6 +4,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN test-04-cucumber-bdd -->
+![图解：Cucumber BDD 从 Gherkin feature 到 CI 的落地链路与 9 feature / 34 场景全景](assets/images/04-cucumber-bdd-pipeline.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：BDD 的落地只有一条链：中文 Gherkin 写业务规格（feature）→ Java 步骤定义逐字匹配（glue）→ `@Suite` 用 JUnit Platform 引擎跑 → surefire 只收 `**/*Suite.java` → CI 出报告。图里同时标出 9 个 feature / 34 场景的分布——BDD 集中用在安全与网关这类「规则必须可读」的边界上。
+
+- **为什么只在这两处用 BDD**：chat 的安全护栏（提示词注入、工具授权、PII 脱敏、内容安全、RAG ACL、SQL 安全、审计留痕 31 场景）与 gateway 的边界（限流、可信身份透传 3 场景）都是「业务方也要能读懂」的行为，JUnit 单元测试表达不了这种契约。
+- **步骤定义必须逐字匹配**：`@Given/@When/@Then` 的文本要和 feature 里的句子一字不差，步骤要短、每个 Scenario 独立（不共享状态），否则会出现「场景互相污染」的诡异失败。
+- **装配有四个关键点**：三个依赖（`cucumber-java` 7.15.0、`cucumber-junit-platform-engine` 7.15.0、`junit-platform-suite` 1.10.2）、`@Suite` + `@IncludeEngines("cucumber")` + `@SelectClasspathResource`、`GLUE`/`PLUGIN` 配置、surefire 的 `include` 必须是 `**/*Suite.java`（否则 cucumber 场景根本不会被发现）。
+
+> 💡 **核心记忆点**：BDD 的成本在「多一层翻译」：feature 是给人读的，glue 是给机器读的。判断值不值的标准很直接——**这条规则是不是需要产品/测试/安全三方共同确认**？是就用 BDD，不是就用普通 JUnit。
+
+<!-- VISUAL:END test-04-cucumber-bdd -->
+
+---
+
 ## 一、BDD 在测试金字塔里的位置
 
 BDD（行为驱动开发）= 用**业务可读的自然语言**写验收标准，再让这段文字**可执行**。与单元测试的分工：

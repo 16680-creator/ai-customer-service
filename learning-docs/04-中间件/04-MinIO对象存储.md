@@ -5,6 +5,22 @@
 
 ---
 
+<!-- VISUAL:BEGIN mw-04-minio -->
+![图解：MinIO 对象存储在知识库 RAG 上传与检索两条链路中的位置](assets/images/04-minio-rag-pipeline.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：把 MinIO 放回它真正发挥作用的场景：一条「上传 → 存储 → 解析切片 → 向量化」写入链路，一条「向量检索 → 回读原文 → 组装 Prompt」查询链路。
+
+- **对象存储是扁平 Key-Value**：`Bucket`（`aics-knowledge` / `aics-avatar` / `aics-product-img`）+ `Object`（key 如 `docs/2024/product-manual.pdf`），没有目录树，扩展靠分布式而非挂载盘。
+- **三个服务方法覆盖全部用法**：`uploadDocument`（`ensureBucketExists` → `category/UUID.ext` 唯一名 → `putObject`）、`getPresignedUrl`（7 天有效 GET 链接）、`downloadFile`（RAG 加载原文）。
+- **为什么不塞进 MySQL**：大文件让表膨胀、备份困难、读写都要过数据库；MinIO 直接给 HTTP URL，HDD 便宜且能水平扩展。
+- **RAG 闭环**：文档先落 MinIO，再异步向量化；提问时向量库只给「哪几段相关」，原文必须回 MinIO 读出来拼进 Prompt。
+
+> 💡 **核心记忆点**：文件名一定要用 UUID 重命名（`category/UUID.ext`）——保留原始文件名做 key 会带来覆盖、路径穿越和中文编码三类问题。
+
+<!-- VISUAL:END mw-04-minio -->
+
+---
+
 ## 一、什么是对象存储？
 
 ```

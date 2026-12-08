@@ -6,6 +6,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN ai-readme-roadmap -->
+![图解：05-AI集成 五大模块知识全景与 AI 应用三层架构 / RAG 双路径地图](assets/images/00-ai-integration-roadmap.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：这一章不是零散的 AI 知识点合集，而是一条从「框架装配 → 检索增强 → 编码方法论 → 规格驱动 → 向量底座」的完整工程主线；图中把 5 个模块、用户层/编排层/基础层三层架构和 RAG 离线写路径 + 在线读路径放在一张全景里。
+
+- **Spring AI 五大核心抽象**：`ChatClient`（统一 LLM 调用）、`EmbeddingModel`（向量化）、`VectorStore`（向量存储）、`ChatMemory`（对话历史）、`Function Calling`（`@Tool` 工具），一一对标 LangChain 的对应组件。
+- **RAG 两条路径**：离线写路径「文档 → 分块 → Embedding → 向量库」，在线读路径「问题 → 向量检索 TopK → Rerank → 上下文拼装 → LLM → 答案 + 引用」；检索质量决定回答上限。
+- **检索不准的四个排查点**：中文 Embedding 必须用 BGE-M3、块大小取 300~800 字、TopK 放宽到 10~20、必须加 Rerank（宽召回 50 → 精排 Top 10）。
+
+> 💡 **核心记忆点**：AI 集成先分清「编排层」与「基础层」：编排层决定意图识别 / RAG / Function Calling 的顺序，基础层只负责 LLM、Embedding 与向量库——换模型永远不该改动编排层代码！
+
+<!-- VISUAL:END ai-readme-roadmap -->
+
+---
+
 ## 📚 内容导航
 
 ### 核心模块

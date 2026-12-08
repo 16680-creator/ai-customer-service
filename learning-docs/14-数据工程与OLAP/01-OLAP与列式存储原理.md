@@ -6,6 +6,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN data-01-columnar -->
+![图解：行存与列存的磁盘布局、列压缩编码与向量化执行对比](assets/images/01-row-vs-columnar-storage.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：列存不是「更快的数据库」，而是**换了一种磁盘布局**：同一列的值物理相邻，于是聚合查询只需读 k/n 的数据量、压缩效率高出一个量级、CPU 可以按列连续处理（向量化）。这张图把行存页与列存 granule 摆在一起对照。
+
+- **IO 对比是根因**：`SELECT scenario, SUM(estimated_cost) ... GROUP BY scenario` 只用 2 列 / 表共 12 列 → 行存必须读整行（12 列全读），列存只读 `scenario.bin` + `estimated_cost.bin`，IO ≈ 行存的 **k/n**，再叠加列压缩常见再降 3~10 倍。
+- **列压缩靠「同列同构且重复」**：`scenario`/`status` 低基数局部聚集 → RLE 游程编码；`provider`/`model` 低基数字符串 → 字典编码（变 1 字节小整数，比较快、GROUP BY 快）；`create_time` 单调递增 → Delta；`estimated_cost` 浮点时序 → Gorilla。
+- **写入特征反过来约束用法**：列存不支持原地 UPDATE/DELETE（靠 `ALTER ... UPDATE` 重写或 ReplacingMergeTree 合并去重），最优写入是**大批量追加**——把高频小批量写灌进 CH 是新手最常见的翻车点。
+
+> 💡 **核心记忆点**：为什么 OLAP 不用 B+ 树：B+ 树的索引与页布局都是为「快速找到一行」设计的，而聚合恰恰相反——**要扫过几乎所有行，但每行只用几列**。两种访问模式在同一存储结构上不可兼得。
+
+<!-- VISUAL:END data-01-columnar -->
+
+---
+
 ## 一、先结论：OLTP 与 OLAP 是两个世界
 
 | 维度 | OLTP（在线事务处理） | OLAP（在线分析处理） |

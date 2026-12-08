@@ -5,6 +5,22 @@
 
 ---
 
+<!-- VISUAL:BEGIN mw-22-eureka-consul -->
+![图解：Eureka、Consul 与 Nacos 在一致性、存活检测、变更感知与故障自保上的对照](assets/images/22-registry-ap-vs-cp.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：任何注册中心都是注册、发现、剔除三件套，面试的区分点只有一个：网络分区或大规模故障时，它选择保「可用性」还是保「一致性」。
+
+- **Eureka 是 AP 教科书**：对等复制无 Leader、客户端本地缓存（Server 全挂存量调用照常）、自我保护模式（15 分钟内心跳丢失 ≥85% 就停止剔除任何实例，宁滥勿缺）。
+- **Consul 是 CP 瑞士军刀**：Raft 强一致写、每台机跑 agent 做丰富健康检查（HTTP/TCP/脚本/TTL）、原生多数据中心 WAN gossip 联邦、DNS 接口、Connect 服务网格、KV 配置中心。
+- **Nacos 一家通吃两派**：临时实例 Distro（AP 异步复制）+ 持久实例 Raft（CP），2.x 用 gRPC 长连接推送（连接断即判死，秒级），并有保护阈值。
+- **云原生变量**：K8s Service + EndpointSlice 本身就是注册中心，集群内流量可能根本不经过 Nacos；容器化程度越高，注册中心的「发现职能」越被 K8s 吸收，「治理职能」（元数据、灰度权重、优雅上下线）仍有价值。
+
+> 💡 **核心记忆点**：Eureka 的所有「缺点」（名单可能旧、可能不剔死实例）都是为可用性付出的自觉代价；Consul 的代价是组件与概念更多、国内落地率低。
+
+<!-- VISUAL:END mw-22-eureka-consul -->
+
+---
+
 ## ⚡ 30 秒速记卡
 
 ```text

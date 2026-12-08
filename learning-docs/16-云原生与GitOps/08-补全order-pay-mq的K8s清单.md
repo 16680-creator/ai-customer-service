@@ -6,6 +6,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN cloud-08-manifests -->
+![图解：补全 order/pay/mq 三份 K8s 清单与两份 Dockerfile 的事实核对、交付与验证流程](assets/images/08-order-pay-mq-k8s-delivery.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：本篇是**真实交付型文档**：三份 manifest + 两份 Dockerfile + 脚本映射扩容，字段全部 grep 核对过真实来源（端口、actuator、env 契约）。图里按「事实核对 → 风格约定 → 前置 Dockerfile → 三份清单 → 脚本与流水线 → 落地验证」六步走通。
+
+- **动笔前先核对硬事实**：order 8087 / pay 8089 / mq 8090（各自 `application.yml:3`）；三者都有 actuator 依赖且 `/actuator/health` 已由 `aics-shared.yml:32` 暴露；Nacos namespace 都是 `aics`；**order 有 Dockerfile 但 `:21` 无 JAVA_OPTS 展开点，pay/mq 连 Dockerfile 都没有**。
+- **env 只写代码真消费的键**：order 必需 `NACOS_ADDR` + `DB_PASSWORD`（Nacos 配置占位所需），可选 `SEATA_ADDR` / `XXL_JOB_ENABLED`；pay 必需同上 + `ROCKETMQ_ADDR`（三家里唯一支持 MQ 地址覆盖的）；mq 只需 `NACOS_ADDR`（**无 DB**，pom 只有 rocketmq-tools）。
+- **两个必须诚实标注的前置缺口**：① RocketMQ 地址写死 `127.0.0.1:9876`（`aics-shared.yml:14`、`ai-cs-mq.yml:2`）——Pod 里 127.0.0.1 是 Pod 自己，K8s 里必然连不上，需先参数化；② 无 Seata Server（compose 与 K8s 都零命中），order 的全局事务（AT 分支）不可用，`SEATA_ADDR` 只能填占位。
+
+> 💡 **核心记忆点**：验收时注意 **K8s Service 名与 Nacos 注册名不同**：`order-service` 是 K8s 资源名，而 Feign 调用走 Nacos 注册名 `ai-cs-order`——验证健康要看 Nacos 控制台注册名，而不是 `kubectl get svc`。
+
+<!-- VISUAL:END cloud-08-manifests -->
+
+---
+
 ## 一、动笔前的事实核对（全部 file:line）
 
 ### 1.1 三个服务的硬事实

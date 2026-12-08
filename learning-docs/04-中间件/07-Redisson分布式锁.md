@@ -2,6 +2,22 @@
 
 > 2026-08 落地记录：order 服务引入 Redisson，下单接口用户维度防重锁。
 
+<!-- VISUAL:BEGIN mw-07-redisson -->
+![图解：手写 SETNX 分布式锁与 Redisson 四项能力的对比](assets/images/07-redisson-vs-setnx.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：手写 `SET NX EX` 能跑，但在续期、可重入、安全解锁、等待通知四点上都会踩坑——Redisson 用看门狗、Hash 结构、Lua 脚本和 Redis Pub/Sub 逐个补齐。
+
+- **自动续期**：手写锁业务超时后锁已过期，并发会穿透；Redisson 默认 30s 持有、每 10s 续期（看门狗），业务没做完锁不会提前消失。
+- **可重入**：Redisson 用 Hash 记录「持有线程 + 重入计数」，同一线程可重复加锁；手写 SETNX 同一线程再锁一次就自锁。
+- **安全解锁**：手写 `del` 可能删掉别人刚抢到的锁；Redisson 用 Lua 脚本校验持有者，且解锁前必须 `isHeldByCurrentThread()`。
+- **锁在全局事务外层**：`tryLock(0, SECONDS)` 快速失败，拿不到锁直接拒绝，不进 `@GlobalTransactional`，避免空占事务与数据库连接。
+
+> 💡 **核心记忆点**：分布式锁只解决**互斥**，不解决**一致性**——最终正确性永远要靠业务状态判断与数据库唯一键终审。
+
+<!-- VISUAL:END mw-07-redisson -->
+
+---
+
 ## 一、为什么手写 SETNX 不够
 
 | 能力        | 手写 SETNX              | Redisson             |

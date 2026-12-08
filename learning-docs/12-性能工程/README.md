@@ -6,6 +6,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN perf-readme -->
+![图解：12-性能工程 三阶段学习路线与项目真实性能现场地图](assets/images/00-performance-roadmap.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：性能工程的本质是测量学，不是玄学！这一章把 8 篇文档按「JVM 与内存 → SQL 与接口 → 容量与方法论」串成三列全景，并把本项目 17 处真实性能现场（含 4 处 ⚠️ 未落地改造点）标在每篇旁边。
+
+- **第一阶段 JVM 与内存（01~04）**：GC 选型 G1/ZGC/Shenandoah、容器内存预算、`-Xlog:gc*` 逐字段解读、火焰图读法、heap dump + MAT 定罪链。
+- **第二阶段 SQL 与接口（05~06）**：EXPLAIN 全 12 列与索引失效八场景、N+1 批量化、CompletableFuture 并行、对话链路三级缓存。
+- **第三阶段 容量与方法论（07~08）**：线程池七参数与 Little's Law、SSE 长连接背压、USE/RED 双盘面与六层排查决策树。
+
+> 💡 **核心记忆点**：每学一个优化手段，先在本项目里找到它的真实落点（如 `VectorCacheStore` 有界 LRU、`RateLimitFilter` 429 背压、`ObservabilityExecutorConfig` 独立线程池），立刻记住！
+
+<!-- VISUAL:END perf-readme -->
+
+---
+
 ## 一、为什么要专门学性能工程
 
 功能会跑只是起点。上线之后真正消耗你时间的是：接口为什么慢、容器为什么被 kill、GC 为什么频繁、SQL 为什么全表扫描。这四类问题有一个共同点：**没有测量就没有答案**。

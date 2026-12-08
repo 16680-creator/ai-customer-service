@@ -12,6 +12,21 @@
 > **✅ 2026-09 进度**：P1~P6 六篇学习文档（03~08，均含「高频面试题」与学习检查清单）
 > 已全部产出；剩余为需运行环境（JVM 实测/压测/Docker）的代码实践项与部分代码注释/单测落库。
 
+<!-- VISUAL:BEGIN roadmap-04-java-plan -->
+![图解：Java 基础 6 项空白盘点与 P1~P6 学习层补全路线](assets/images/04-java-fundamentals-plan.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：这份计划定位是「学习层补全」：先盘点 `01-Java基础` 已覆盖（Java 17 特性、Stream/Optional、Maven 多模块）与 6 项空白（JVM/GC、并发、集合源码、反射代理 SPI、I/O 模型、语言级易错点），每个阶段产出一篇文档并配一个落在本项目真实代码上的实践锚点。
+
+- **每项空白都对应一个项目里的真风险**：JVM 对应多容器部署与真实日志但「OOM 怎么查」零覆盖；并发对应 chat 线程池与状态机 `synchronized`；I/O 对应重度使用的 SSE/WebSocket；BigDecimal 精度与 Jackson 时区是资损级风险。
+- **依赖只有一条**：P3 集合 → P2 并发（`ConcurrentHashMap` 与线程池源码以集合为前提）；P4 反射/代理的案例衔接 `02-Spring微服务/10` 已落地的自定义 Starter；P1/P5/P6 独立可穿插。
+- **归属边界写得很清楚**：JUnit/Mockito/Testcontainers 归 `08-测试`，Spring AOP/事务/自动装配的框架层归 `02-Spring微服务`，Redis/MQ 用法归 `04-中间件`——本计划只补语言、JVM、标准库这一层。
+
+> 💡 **核心记忆点**：「学习文档 + 实践锚点」的组合是这份计划的核心设计：学完 JVM 就给 order 加 JVM 参数并做一次 OOM 排查，学完集合就复盘 `AgentToolRegistry` 并手写 LRU，学完序列化就给购物车补 BigDecimal 边界单测——**不落到代码的学习等于没学**。
+
+<!-- VISUAL:END roadmap-04-java-plan -->
+
+---
+
 ## 〇、盘点：已覆盖 vs 空白
 
 ### A. 已覆盖（不重复补）✅

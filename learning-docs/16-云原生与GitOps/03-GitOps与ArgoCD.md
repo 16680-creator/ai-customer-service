@@ -6,6 +6,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN cloud-03-gitops -->
+![图解：push 部署模型与 ArgoCD pull 模型对比、Application 状态与漂移自愈](assets/images/03-gitops-argocd-pull-model.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：GitOps 的核心只有一句：**把「谁发起部署」从 CI 换成集群**。本项目现状是典型的 push 模型——Jenkins 拿集群凭据执行 `kubectl set image`；这带来三个真实痛点：集群被手改没人知道、交付物不可追溯、部署面漂移（`Jenkinsfile:15` 只列了 7 个服务）。
+
+- **push vs pull 五维度对比**：谁发起部署（CI vs 集群内控制器）、凭据暴露面（CI 持有 kubeconfig vs 只在集群内）、git 与集群关系（git 是输入 vs git 是唯一真相源）、部署审计（流水线日志 vs ArgoCD 事件）、故障恢复（人工重跑 vs 自动 sync）。
+- **ArgoCD 的两个状态字段必须分开看**：`Sync Status`（Synced / OutOfSync，desired 与 live 是否一致）与 `Health Status`（Healthy / Degraded / Progressing / Missing）。OutOfSync 但 Healthy = 有差异但服务正常；Synced 但 Degraded = 清单一致但应用不健康——**排查方向完全不同**。
+- **现状最大矛盾是真相源分裂**：git 里 manifest 写 `:latest`（`ai-chat-service.yaml:37`）而集群跑 `:23`/`:24`。要么 CI 回写 tag 到 git，要么用 ArgoCD Image Updater（本项目 ⚠️ 未落地），否则「git 即真相」只是一句口号。
+
+> 💡 **核心记忆点**：起步建议：**先用裸 manifest 跑通 ArgoCD，再切 Helm**（`source.helm.valueFiles` 指定 `values-prod.yaml`）。`syncPolicy` 起步用 `automated: { prune: false, selfHeal: false }`——先只做「检测漂移并告警」，确认无误后再开自愈。
+
+<!-- VISUAL:END cloud-03-gitops -->
+
+---
+
 ## 一、push vs pull：本项目现状是典型 push
 
 ### 1.1 两种部署模型对比

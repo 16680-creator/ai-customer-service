@@ -9,6 +9,22 @@
 
 ---
 
+<!-- VISUAL:BEGIN mw-10-mongo -->
+![图解：对话消息写入主链路与可选 MongoDB 审计归档分支的时序](assets/images/10-mongo-archive-branch.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：MongoDB 在本项目里只是「默认关闭的可选审计副本」：主链路（Redis 热上下文 + MQ → MySQL）必须成功，归档失败只 warn 不阻断。
+
+- **三层职责不能混**：Redis List = LLM 热上下文；RocketMQ → MySQL `chat_message` = 最终事实源；Mongo `chat_message_archive` = 可重建的审计副本。
+- **用 `ObjectProvider` 取可选 Bean**：归档服务带 `@ConditionalOnProperty(...havingValue="true")`，默认 `MONGO_ARCHIVE_ENABLED=false` 时 Bean 不创建，`getIfAvailable()` 返回 null 主流程照跑；直接注入会在 Bean 不存在时启动失败。
+- **写失败只 warn 不抛**：`try/catch` 里只 `log.warn("Mongo 对话归档失败（不阻断对话）")`，AI 回复、热上下文与 MQ→MySQL 主链路全部不受影响。
+- **TTL 暂不启用**：`expireAfterSeconds: 7776000`（约 90 天）留着但不开——审计查询 API 未上线、合规保留期未定、TTL 是后台异步扫描不是精确 SLA，且误设不可逆。
+
+> 💡 **核心记忆点**：不能让 Mongo 当唯一事实源：双写不可能天然原子，查询结果会互相矛盾（A 看到 10 条、B 看到 9 条），审计副本永远必须可从 MySQL 重建。
+
+<!-- VISUAL:END mw-10-mongo -->
+
+---
+
 ## 一、MongoDB 是什么
 
 MongoDB 是文档数据库。关系型数据库通常把数据存成行和列：

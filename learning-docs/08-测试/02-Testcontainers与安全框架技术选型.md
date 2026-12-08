@@ -2,6 +2,21 @@
 
 > 2026-08：第二梯队两项的「选型评估 + 环境限制说明」，先记录结论再择机落地。
 
+<!-- VISUAL:BEGIN test-02-testcontainers-choice -->
+![图解：Testcontainers 与嵌入式替身（H2 / embedded-redis）的取舍，及安全框架暂缓理由](assets/images/02-testcontainers-vs-embedded.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：这篇只有 74 行，但结论很硬：本机与 CI 都没有 Docker，所以 Testcontainers 暂缓，触发条件是「具备 Docker 环境」；同时 Spring Security / Sa-Token 也暂缓，触发条件是「声明式权限模型」。图里把两组取舍的**判据**并列——不是「哪个技术好」，而是「本项目现在缺什么」。
+
+- **Testcontainers 的价值在真实性**：用 Docker 拉起一次性真实容器（MySQL 8 / Redis 7 / RocketMQ），消掉三类失真——SQL 方言（H2 与 MySQL 8 行为不同）、中间件行为（embedded-redis 版本老、不支持全部命令）、环境依赖（零依赖 vs 必须有 Docker）。
+- **优先替换最容易被掩盖的场景**：分库分表路由、Seata AT 回滚、Redisson 分布式锁——这些在 H2/嵌入式替身上「看起来通过」，恰恰是真实环境会出问题的地方（与治理计划 P1 的 XID 缺陷同源）。
+- **安全框架暂缓的三条理由**：重复建设两套认证入口（已有自研 JWT + 网关 AuthFilter）、收益有限（无 OAuth2 第三方登录需求）、迁移成本 11 个服务；重评触发条件是「第三方登录 → oauth2-resource-server」或「声明式权限模型 → 方法级安全」。
+
+> 💡 **核心记忆点**：「暂缓」不等于「否定」：这份文档已经备好 30 分钟接入清单（testcontainers-bom 1.19.7 + `MySQLContainer("mysql:8.0")` + `@DynamicPropertySource`），条件一满足就能立刻开工——**把决策依据和触发条件写下来，比先做再后悔便宜得多**。
+
+<!-- VISUAL:END test-02-testcontainers-choice -->
+
+---
+
 ## 一、Testcontainers（集成测试基础设施）
 
 ### 是什么

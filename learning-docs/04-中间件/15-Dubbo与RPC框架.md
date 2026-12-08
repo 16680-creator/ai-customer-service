@@ -5,6 +5,22 @@
 
 ---
 
+<!-- VISUAL:BEGIN mw-15-dubbo -->
+![图解：Dubbo 四角色注册、订阅、调用与监控上报的完整时序](assets/images/15-dubbo-rpc-flow.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：RPC 就是让「调远程方法」像「调本地方法」：代理拦截 → 序列化 → 网络传输 → 反序列化 → 反射执行。Dubbo 把这条路径连同注册、负载均衡与集群容错一起内建。
+
+- **四角色与本地缓存**：Provider 注册到 Registry，Consumer 订阅拿到地址列表并**本地缓存**——注册中心全挂时存量调用仍能继续（与本仓 Nacos 客户端缓存同一思想）。
+- **协议与序列化是性能来源**：默认 dubbo 协议用单一长连接 + NIO + 二进制紧凑头，序列化可选 Hessian2 / Protobuf / Kryo；Feign 则是 HTTP/1.1 + JSON。
+- **骨架是 SPI**：`@SPI` + `META-INF/dubbo/...` 支持按名取实现、`@Adaptive` 按 URL 参数自适应、Wrapper 包装类相当于 SPI 层的 AOP。
+- **集群容错六策**：`failover`（默认换台重试，读/幂等写）、`failfast`（失败立即抛，非幂等写）、`failsafe`（忽略仅记日志）、`failback`（入队定时重发）、`forking`（并行取最快）、`broadcast`（逐台全调刷本地缓存）。
+
+> 💡 **核心记忆点**：本仓 Feign 默认不重试 + Sentinel 熔断，等价于 Dubbo 的 **failfast + 熔断降级**——被问容错策略时可以用项目语义反手回答。
+
+<!-- VISUAL:END mw-15-dubbo -->
+
+---
+
 ## ⚡ 30 秒速记卡
 
 ```text

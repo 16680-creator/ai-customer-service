@@ -3,6 +3,21 @@
 > 2026-08 落地：保留现有 JWT 登录，不重写认证；建立「网关认证 + 下游服务授权」
 > 两层模型，user 服务作为首个试点。gateway 29、user 22 测试全绿。
 
+<!-- VISUAL:BEGIN sec-03-two-layer-security -->
+![图解：网关认证 + 服务授权的两层安全模型时序，含可信头清洗、ThreadLocal 清理与 401/403 分流](assets/images/03-two-layer-security-sequence.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：两层模型的核心是「网关认证一次、服务授权贴近业务」：网关 `AuthFilter` 验 JWT 真伪并**清洗客户端伪造的 `X-User-*` 头**后注入可信头，下游 `HeaderAuthenticationFilter` 把可信头转成 `SecurityContext`，最后由 `@PreAuthorize` 做方法级授权。图里把这条链和两个最容易漏的细节标了出来——`clearContext()` 与 401/403 分流。
+
+- **部署红线**：客户端不能直连服务端口。否则攻击者自己构造 `X-User-Roles: ROLE_ADMIN` 就能绕过全部授权——必须靠 NetworkPolicy / 防火墙把服务端口隔离在内网。
+- **角色标准化有讲究**：统一 `ROLE_ADMIN` / `ROLE_USER` / `ROLE_AGENT`，API Key = `ROLE_SERVICE`；先 `remove` 再写入防伪造。`@PreAuthorize` 用 `hasRole("ADMIN")` 而非 `hasRole("ROLE_ADMIN")`，因为前者内部会自动补 `ROLE_` 前缀。
+- **`clearContext()` 不是可选项**：`HeaderAuthenticationFilter` 在 `finally` 里必须 `SecurityContextHolder.clearContext()`——SecurityContext 是 ThreadLocal，而 Tomcat 线程会复用，不清就会**串号**（A 用户看到 B 用户身份）。
+
+> 💡 **核心记忆点**：记住这条链的信任边界：**只有网关能写 `X-User-*` 头，服务无条件信任这些头**。所以「服务端口不对外暴露」和「网关先 remove 再 set」是同一个安全前提的两半，缺一不可。
+
+<!-- VISUAL:END sec-03-two-layer-security -->
+
+---
+
 ## 一、为什么不是每个服务都重新校验 JWT
 
 微服务安全分两层关注点：

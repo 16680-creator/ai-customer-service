@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN perf-01-jvm-gc -->
+![图解：容器内 JVM 内存构成（堆+元空间+线程栈+直接内存+CodeCache）与 GC 选型决策](assets/images/01-jvm-gc-container-memory.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：为什么容器 exit 137 时 `HeapDumpOnOutOfMemoryError` 一点用都没有？因为被内核 OOM Killer 杀掉的是 RSS，不是堆。这张图把 RSS 的五块构成、容器 mem_limit 预算公式和 G1/ZGC 选型决策树画在一起。
+
+- **RSS = 堆 + 元空间 + 线程栈 + 直接内存 + CodeCache**：`-Xmx512m` 只锁住第一块；50 个线程 × 1MB 栈 + 256MB 元空间 + 64MB 直接内存 + 约 128MB CodeCache，容器限额至少 1.1G 才不 OOMKilled。
+- **容器感知陷阱**：`UseContainerSupport` 默认开，`MaxRAMPercentage` 默认 25%；`order`/`product` 的 Dockerfile 没透传 `JAVA_OPTS`（`ai-cs-order/Dockerfile:21`），堆直接走容器限额算——限额 1G 只给 256m，无限额则按宿主机 16G 给 4G。
+- **选型决策**：堆 < 4G 用 G1（现状 512m + JDK17 无分代 ZGC + 业务 p99 100ms 内无感）；堆 ≥ 4G 且 p99 < 10ms 才上 ZGC；批处理吞吐优先用 Parallel GC。
+
+> 💡 **核心记忆点**：容器内存预算口诀：**mem_limit ≥ MaxHeap + MaxMetaspace + 线程数 × Xss + DirectMemory + CodeCache + 余量**；`-Xmx` 与 `MaxRAMPercentage` 互斥且 `-Xmx` 优先！
+
+<!-- VISUAL:END perf-01-jvm-gc -->
+
+---
+
 ## 一、先给结论：本项目该用哪个 GC、堆怎么设
 
 | 问题 | 结论 | 一句话理由 |

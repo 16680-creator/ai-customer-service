@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN eff-01-git-branch-model -->
+![图解：Trunk-based、GitHub Flow、Git Flow 三种分支模型与本仓库现状对比](assets/images/01-git-branch-model-compare.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：三种主流分支模型没有优劣，只有「发布节奏与团队规模」的匹配问题。本仓库当前是「本地 5 分支 + 远端 8 分支 + 只有 2 条 merge 记录」的混合现状，文档给出的结论是演进到 GitHub Flow：短命分支 + PR + 保护分支。
+
+- **Trunk-based**：单主干 + 特性开关，CI 强、合并快，但要求测试与开关纪律极高，适合高频发布的平台型团队。
+- **Git Flow**：`develop/release/hotfix` 多分支，适合多版本并行维护；本仓库只有 2 条 merge 记录（`4da4838`、`52c6c6c`），说明并未真正跑过重型流程。
+- **目标态 GitHub Flow**：`main` 受保护 + 规格编号分支（`001-cart-checkout` ~ `005-after-sales-agent`）+ PR squash 合并，对应 `specs/` 目录一一映射。
+
+> 💡 **核心记忆点**：选型只看一件事：**分支存活时间**。分支活不过 2 天就用 GitHub Flow，需要长期并行多版本才上 Git Flow。
+
+<!-- VISUAL:END eff-01-git-branch-model -->
+
+---
+
 ## 一、结论先行：三种主流模型对比
 
 | 维度 | trunk-based（主干开发） | GitHub Flow | Git Flow |

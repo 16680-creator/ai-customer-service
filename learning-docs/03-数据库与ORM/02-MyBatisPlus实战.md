@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN db-02-mybatis-plus -->
+![图解：MyBatis-Plus 从实体注解到条件构造器、分页与逻辑删除的完整链路](assets/images/02-mybatis-plus-flow.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：MyBatis-Plus = MyBatis + 通用 CRUD + 条件构造器 + 分页插件。图中按「实体注解 → Wrapper 拼条件 → 拦截器改写 SQL → 逻辑删除与自动填充」的真实执行链路展开。
+
+- **实体注解定义映射契约**：`@TableName` 指定表、`@TableId(type=AUTO)` 定主键策略、`@TableField(fill=INSERT_UPDATE)` 交给 `MetaObjectHandler` 自动填时间、`@TableLogic` 把 delete 变成 update。
+- **Wrapper 是条件拼装器**：推荐 `LambdaQueryWrapper`（方法引用，编译期检查列名，重构不漏改），复杂统计/多表 JOIN 仍写 XML——别用 Wrapper 拼 JOIN。
+- **拦截器与全局配置兜底**：`PaginationInnerInterceptor(DbType.MYSQL)` 改写 SQL 加 LIMIT + 先发 COUNT；`logic-delete-field: deleted` 让查询自动追加 `WHERE deleted=0`。
+
+> 💡 **核心记忆点**：继承 `BaseMapper<T>` 得 17 个 CRUD 方法、继承 `ServiceImpl` 得 `saveBatch/page` 等——**单表不写 SQL，复杂查询照样写 XML**。
+
+<!-- VISUAL:END db-02-mybatis-plus -->
+
+---
+
 ## 一、MyBatis-Plus 是什么？
 
 ```

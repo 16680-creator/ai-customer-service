@@ -6,6 +6,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN data-06-bi -->
+![图解：NL2SQL 问数 → 后端拼 ECharts option → 前端渲染的数据流与降采样策略](assets/images/06-echarts-data-flow.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：本项目 ECharts 只有一条消费链：**后端拼 option、前端只渲染**。图里从「用户问一句话」到「屏幕上出现图」四步走通，并在最后一步给出大数据量下的降采样与渲染性能防线。
+
+- **为什么不让 LLM 直接生成 option**：`EChartsOptionBuilder` 的类注释给了答案——option 结构是确定的（series/xAxis/yAxis），LLM 可能输出非法 JSON 或错字段名；**纯 Java 构建零风险、可单测**，这是通用架构结论。
+- **三层心智模型**：坐标系（grid/polar/geo/calendar）决定「画在哪」，系列（bar/line/pie/scatter）决定「画什么」，组件（legend/tooltip/dataZoom/dataset）决定「怎么读」。`dataset` 与 `series.data` 二选一，前者让「换数据」变成改一处。
+- **大数据量先降采样再渲染**：浏览器一屏约 1000~2000 像素宽，**数据点超过像素数就是纯浪费**——单 series > 5000 点就该降采样。三种手段是 ECharts 内置 `sampling: 'lttb'`（保视觉拐点）、后端预聚合（治本，看板只画 DWS 天/小时粒度 ≤ 720 点）、`dataZoom` 交互时按窗口请求细节。选型纠错两条：趋势别用柱状图、饼图别超过 6 块。
+
+> 💡 **核心记忆点**：「增量渲染」有三种真实含义（面试常混）：**数据追加**（时间序列滚屏，整体替换比增量 push 更可控）、**合并更新**（`setOption` 默认 `notMerge=false`，改一处不动其余）、**完全重置**（`setOption(option, true)` 或 dispose 重建）。本项目问数场景每次都是全新的图，所以选 **dispose 重建**——合并语义反而是负担。
+
+<!-- VISUAL:END data-06-bi -->
+
+---
+
 ## 一、先结论：ECharts 的三层心智模型
 
 很多教程一上来贴 option 全量配置，越看越晕。正确的理解顺序是三层：

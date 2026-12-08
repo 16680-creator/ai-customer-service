@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN db-05-lock-replication -->
+![图解：订单支付回调并发下的行锁仲裁时序与 1 主 2 从复制链路](assets/images/05-lock-and-replication.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：本项目三个高并发写点都撞在同一行（支付回调、库存扣减、超时取消）。图中用时序展示「唯一索引 + 状态条件 UPDATE」如何不靠显式锁完成互斥，并给出 1 主 2 从的复制链路。
+
+- **行锁锁的是索引项**：`UPDATE ... WHERE order_no=? AND status=PENDING_PAY` 只在索引记录上拿排他锁；两个并发者只有一个 `affected rows = 1`，这就是乐观闸门。
+- **索引设计决定锁范围**：超时扫描命中 `idx_expire_time`，临键锁才收敛在「过期未支付」区间；没有索引就会全表加锁（行锁变表锁）。
+- **复制链路**：主库提交写 binlog(ROW) → dump 线程 → 从库 IO 线程拉取写 relay log → SQL 线程重放；延迟表现为「写后立读读不到」。
+
+> 💡 **核心记忆点**：死锁四件套：**固定加锁顺序（按 order_no 升序）+ 事务尽量短 + 并发更新的 WHERE 走索引 + `SHOW ENGINE INNODB STATUS` 看 LATEST DETECTED DEADLOCK**。
+
+<!-- VISUAL:END db-05-lock-replication -->
+
+---
+
 ## 一、为什么这个项目尤其需要懂锁
 
 本项目的高并发写点都撞在"同一行"上：

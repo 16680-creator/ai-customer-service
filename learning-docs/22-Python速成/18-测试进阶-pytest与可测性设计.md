@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN py-18-pytest -->
+![图解：pytest 测试分层、可测性来自构造器注入、fixture/monkeypatch 与覆盖率门禁](assets/images/18-pytest-testability.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：这一篇的核心不是 pytest 语法，而是**可测性来自代码结构**：函数内部自己 `sqlite3.connect("prod.db")` 或 `AsyncOpenAI(...)` 就无法测试；改成构造器注入 `OrderService(repo, llm)`，一切测试问题迎刃而解。
+
+- **优先在最低层抓 bug**：单元测试（纯函数/Service）→ 组件测试 → 接口测试（FastAPI `TestClient`）→ 端到端；层级越低越快越稳定。
+- **三件必须可控的事**：时间（注入时钟或 `freezegun`）、随机（固定种子）、外部网络（`monkeypatch` / `respx` 拦截）——不可控就不是单元测试。
+- **门禁要写进 CI**：覆盖率门禁（`pytest --cov --cov-fail-under`）+ 性能测试集成，防止测试被悄悄跳过。
+
+> 💡 **核心记忆点**：稳定测试十条纪律中最关键的两条：测试之间完全独立（不共享状态、不依赖执行顺序）、断言要具体（别只 `assert result`）。
+
+<!-- VISUAL:END py-18-pytest -->
+
+---
+
 ## 一、测试分层：不要所有测试都起完整服务
 
 | 层级 | 测什么 | 依赖 | 速度 | 占比建议 |

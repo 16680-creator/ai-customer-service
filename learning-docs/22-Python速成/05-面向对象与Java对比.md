@@ -6,6 +6,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN py-05-oop -->
+![图解：Java 类与 Python 类的逐项对照——dataclass、property、继承、接口替代与魔术方法](assets/images/05-oop-compare.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：Python 的类比 Java 简单得多：没有访问修饰符、没有方法重载、接口有三种替代方案。代价是自由，收益是写得快；但**继承的 `super().__init__`、魔术方法契约、可变类属性共享**这三块必须精确掌握。
+
+- **99% 的 POJO/DTO 应该写 `@dataclass`**：类体只写字段名与类型，装饰器自动生成 `__init__`/`__repr__`/`__eq__`；可变默认值必须 `field(default_factory=list)`。
+- **`@property` 取代 getter/setter**：调用方写 `a.balance` 而不是 `a.getBalance()`，将来把字段升级成属性不需要改调用方，也是唯一推荐的「边界做校验」方式。
+- **接口有三层替代**：鸭子类型（零成本、无静态检查）→ `Protocol`（结构化类型、mypy 可查）→ `abc.ABC`（真抽象基类）；按需要选，别一上来就抽接口。
+
+> 💡 **核心记忆点**：两个必踩坑：子类不写 `super().__init__(...)` 不会报错，只在访问父类字段时抛 `AttributeError`；写在类体里的可变属性是**所有实例共享**的。
+
+<!-- VISUAL:END py-05-oop -->
+
+---
+
 ## 一、最小可用类
 
 **Java**

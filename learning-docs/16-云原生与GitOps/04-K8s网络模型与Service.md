@@ -6,6 +6,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN cloud-04-network -->
+![图解：K8s Pod 网络、Service 类型、kube-proxy 转发与 CoreDNS/Ingress 分层拓扑](assets/images/04-k8s-service-packet-path.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：K8s 网络只有三条基本原则：**每 Pod 独立 IP、Pod 间免 NAT 互通、Node 与 Pod 免 NAT**。这张图自上而下是本项目的真实拓扑：外部 → NodePort :30080 → Service（kube-proxy 写内核规则）→ Pod，右侧是 CoreDNS 与 Ingress/Gateway API 的入口演进。
+
+- **Service 存在的理由是「稳定」**：Pod IP 随重建变化、副本多个需要负载均衡，所以用稳定 VIP + 标签选择器抽象一层。实现者是 **kube-proxy**——它把规则写进内核：iptables（线性遍历 O(n)、全量刷新、随机概率）或 IPVS（内核哈希 O(1)、增量更新、8 种调度算法）。本项目 11 个服务，用默认 iptables 足够。
+- **endpoints 为空是最常见的坑**：`selector: app: <服务名>` 必须与 Deployment 模板标签完全一致，否则 Service 存在但 `kubectl get endpoints <svc>` 是空的——流量黑洞且毫无报错。
+- **入口演进与本项目双轨寻址**：现状只有 `api-gateway` 的 NodePort（8080→30080），目标态是 Ingress（域名 + TLS）；集群内寻址有两条轨——**K8s Service DNS 名**（如 `nacos:8848`）与 **Nacos 注册名**（Feign 走这条），两者不能混用。
+
+> 💡 **核心记忆点**：`externalTrafficPolicy: Local` 保留源 IP 但会失去跨节点负载均衡能力（只转发到本节点 Pod）；NodePort + iptables 模式下源 IP 默认被 SNAT 抹掉，做限流/审计时要提前想清楚。
+
+<!-- VISUAL:END cloud-04-network -->
+
+---
+
 ## 一、Pod 网络：扁平模型与 CNI
 
 ### 1.1 K8s 网络三条基本原则

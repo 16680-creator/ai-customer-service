@@ -5,6 +5,22 @@
 
 ---
 
+<!-- VISUAL:BEGIN mw-01-redis -->
+![图解：Redis 五大数据结构与缓存穿透/击穿/雪崩三道防线](assets/images/01-redis-structures-and-defenses.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：上半区是 Redis 在本项目的五种数据结构落点（每种都对应真实 key 与命令），下半区是穿透、击穿、雪崩三类故障各自的防御招式。
+
+- **五种结构各有用处**：String 存库存/Token/计数器，Hash 存用户与购物车，List 存对话历史（`rightPush` + `range(-10,-1)`），Set 存标签，ZSet 做热词榜（`incrementScore` + `reverseRange(0,9)`）。
+- **穿透**：查不存在的 id → 缓存空值 `"NULL"` 并给短 TTL（5 分钟），不让请求反复打到 MySQL。
+- **击穿**：热点 key 过期瞬间用 `setIfAbsent(lockKey,"1",10,SECONDS)` 互斥锁 + 双重检查，finally 删锁；没拿到锁的线程 sleep 50ms 重试。
+- **雪崩**：批量 key 同时过期 → TTL 加随机抖动 `1800 + nextInt(300)`；持久化上 RDB + AOF（`appendfsync everysec`）兜底。
+
+> 💡 **核心记忆点**：防重复下单的分布式锁必须是**一条原子命令** `setIfAbsent(key, UUID, 30, SECONDS)`（SET NX EX），拆成 SETNX + EXPIRE 就存在死锁窗口。
+
+<!-- VISUAL:END mw-01-redis -->
+
+---
+
 ## 一、Redis 在项目中的用途
 
 ```

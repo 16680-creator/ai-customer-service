@@ -5,6 +5,22 @@
 
 ---
 
+<!-- VISUAL:BEGIN mw-20-pgvector -->
+![图解：PostgreSQL 与 MySQL 的六项核心差异，以及 pgvector 与专用向量库的选型判据](assets/images/20-postgres-pgvector.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：PostgreSQL 把「能力」放引擎（类型、索引、扩展），MySQL 把「复杂性」放运维（分库分表、Online DDL）。pgvector 则让小规模向量检索不必单独建库。
+
+- **MVCC 两派**：PG 把旧版本留在表内（`xmin`/`xmax` 标记）靠 VACUUM 回收，长事务导致**表膨胀**；InnoDB 把旧版本写 undo log，靠 purge 线程清理。
+- **索引家族 PG 强得多**：除 B-tree 外还有 GIN（JSONB/全文）、GiST、SP-GiST、BRIN（时序大表按块存 min/max）、部分索引与表达式索引；JSONB 可直接 GIN 索引并做路径查询。
+- **DDL 在 PG 是事务性的**：`BEGIN; ALTER; ROLLBACK;` 合法，加列常为元数据级秒回，大表加字段心智负担远小于 MySQL Online DDL。
+- **pgvector 三个原语**：`vector(n)` 类型 + 三种距离（`<->` L2 / `<=>` 余弦 / `<#>` 负内积）+ 两种索引（`ivfflat` 调 `lists/probes`、`hnsw` 调 `m/ef_search`）。
+
+> 💡 **核心记忆点**：容量心算：1024 维 float32 ≈ 4KB/向量，100 万条约 4GB，HNSW 索引另需 1.5~2 倍内存——16GB 内存的 PG 实例扛百万级向量绰绰有余，这就是「小规模不必上 Milvus」的定量依据。
+
+<!-- VISUAL:END mw-20-pgvector -->
+
+---
+
 ## ⚡ 30 秒速记卡
 
 ```text

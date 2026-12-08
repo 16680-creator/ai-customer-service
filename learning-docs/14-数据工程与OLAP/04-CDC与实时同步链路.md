@@ -6,6 +6,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN data-04-cdc -->
+![图解：MySQL binlog → Canal → RocketMQ → ProductCdcConsumer → ES 的 CDC 实时同步时序与四道坎](assets/images/04-cdc-realtime-sync-sequence.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：本篇不讲 Canal 怎么用（见 04-中间件/11），只讲**链路工程学**：快照与增量怎么衔接、位点怎么管、乱序迟到怎么治、Exactly-once 怎么落地、对账怎么兜底。图里是本项目真实链路的时序，编号对应四道坎。
+
+- **坎 1 初始化**：不能「先开增量再慢慢补历史」——增量从当前位点开始，位点之前的历史永久漏掉。标准做法是**记位点 P0 → 全量导出与 CDC 缓冲并行 → 快照导入完成后从 P0 回放**（重复部分被幂等吃掉）。
+- **坎 2/3 断点续传与顺序**：位点就是「最后一个已处理事件的 `(file, position)` 或 GTID」；乱序来自 Canal 多 instance、MQ 多队列并发、失败重试、批量 flush，治理三板斧是**分区有序（按 `product.id` 哈希选队列）+ 版本比较（`version_type=external`）+ 最终值幂等**。
+- **坎 4 语义与兜底**：端到端 Exactly-once = At-least-once 投递 + **幂等消费**（本项目 ES `_id = product.id` 覆盖 upsert）；即便如此仍有未知丢失面（死信、位点误重置、`expire-logs-days=7` 期间 Canal 宕机），所以**对账是唯一兜底**。
+
+> 💡 **核心记忆点**：已知短板（学习价值极高）：`ProductCdcConsumer` 目前**无版本比较**，乱序会旧值覆盖新值；DELETE 与 upsert 竞态会让文档「复活」。扩容前必须补 version 或分区有序。
+
+<!-- VISUAL:END data-04-cdc -->
+
+---
+
 ## 一、先结论：CDC 链路的四道坎
 
 | 坎 | 问题 | 解法（本篇章节） |

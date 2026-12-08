@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN test-01-junit-mockito -->
+![图解：JUnit 5 + Mockito 单元测试的三段结构与 Red-Green-Refactor 循环](assets/images/01-junit5-mockito-flow.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：一个单元测试只有三件事：准备好被隔离的依赖（Given）、调用被测方法（When）、断言结果与副作用（Then）。图里把这条主链和 JUnit 5 的生命周期注解、Mockito 的打桩与验证、以及 TDD 的 Red-Green-Refactor 循环放在同一张图上对照。
+
+- **为什么要 Mock**：`CartService` 依赖 `CartItemMapper`、`StringRedisTemplate`、`ProductFeignClient`，不隔离就得连真实 DB、Redis 和下游服务——测试会慢、会抖、且失败原因难定位；`@InjectMocks` 负责把 `@Mock` 注入被测对象。
+- **打桩与验证是两件事**：`when(...).thenReturn/thenThrow` 定义「依赖会怎么回答」，`verify(...).times/never/argThat` 定义「被测对象应该怎么调用依赖」——后者才抓得住「缓存没删」「没发通知」这类副作用缺失。
+- **用例要覆盖三类场景**：正常流程、异常分支（超库存、数量为 0 或负）、边界与权限（非本人操作）——这正好对应项目里 `OrderServiceTest` 74 个用例的构成方式。
+
+> 💡 **核心记忆点**：TDD 的顺序不能反：**Red（先写失败测试）→ Green（最小实现）→ Refactor（重构 + 全量回归）**。后补测试哪怕全绿，也证明不了实现是对的。
+
+<!-- VISUAL:END test-01-junit-mockito -->
+
+---
+
 ## 一、为什么需要测试？
 
 ```

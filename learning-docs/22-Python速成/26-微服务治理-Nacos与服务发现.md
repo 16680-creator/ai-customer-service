@@ -4,6 +4,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN py-26-nacos -->
+![图解：Python 侧接入 Nacos 的服务注册、发现、负载均衡、配置监听与健康检查全链路](assets/images/26-nacos-governance.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：这一篇把 Spring Cloud 的治理能力在 Python 侧重建一遍：NacosClient 封装注册/注销/发现单例，`lifespan` 绑定生命周期，服务间调用用「发现 → 选实例 → `httpx.AsyncClient`」对应 Feign，配置监听对应 `@RefreshScope`。
+
+- **生命周期绑定是关键**：注册放在 FastAPI `lifespan`/startup，注销放在 shutdown；漏写注销会让 Nacos 里堆满死实例，调用方随机打到已下线节点。
+- **服务间调用三步**：DiscoveryClient 取实例列表（加 TTL 缓存）→ 按随机/轮询/加权随机选一个（对应 Ribbon）→ `httpx.AsyncClient(base_url=...)` 发请求；必须设超时与重试。
+- **配置中心**：拉取配置 + watcher 监听变更，变更后刷新本地缓存，对应 `@RefreshScope`；健康检查要聚合 DB/Redis/下游状态并维持 Nacos 心跳。
+
+> 💡 **核心记忆点**：两个高频故障：注册失败（检查配置、心跳、命名空间/分组是否一致）与发现空列表（检查服务名、namespace/group、TTL 缓存是否过期）。
+
+<!-- VISUAL:END py-26-nacos -->
+
+---
+
 ## 一、Spring Cloud vs Python 微服务治理对比
 
 | 能力 | Spring Cloud Alibaba | Python 生态 |

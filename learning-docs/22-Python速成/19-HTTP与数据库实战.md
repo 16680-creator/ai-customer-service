@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN py-19-http-db -->
+![图解：httpx 异步调用链路与事务边界——从 FastAPI 端点到数据库提交的完整时序](assets/images/19-http-db-seq.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：这一篇解决两件事：async 端点里怎么正确调外部 HTTP（必须 `httpx.AsyncClient`，`requests` 会阻塞事件循环），以及事务边界放在哪一层（Service 层用 `@contextmanager` 包，而不是在路由里散落提交）。
+
+- **httpx 全面替代 requests**：支持异步、连接池（`Client`/`AsyncClient`）、更清楚的超时粒度、可选 HTTP/2；`base_url` ≈ `@FeignClient(url=...)`，`params` 自动 URL 编码。
+- **三条铁律**：必须设 `timeout`；必须写 `raise_for_status()`；大文件必须流式下载（`stream()` + `iter_bytes`），否则内存会被打爆。
+- **数据库分层**：小项目 `sqlite3` 够用；FastAPI 里同步 DB 代码可放在 `def` 端点走线程池；事务由 Service 层的 `@contextmanager` 统一管理，路由层不碰 commit。
+
+> 💡 **核心记忆点**：何时上 SQLAlchemy：当出现连接池、迁移（Alembic）、复杂查询与多表关系时；否则 `sqlite3` + 参数化 SQL 更简单也更安全。
+
+<!-- VISUAL:END py-19-http-db -->
+
+---
+
 ## 一、HTTP 客户端：优先 httpx，不要只用 requests
 
 | 能力 | requests | httpx |

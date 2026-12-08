@@ -6,6 +6,21 @@
 > 中为「暂缓」状态，本计划按该文档写明的触发条件正式启动：
 > Security → 触发条件是「声明式权限模型」；Testcontainers → 触发条件是「具备 Docker 环境」。
 
+<!-- VISUAL:BEGIN roadmap-01-spring-plan -->
+![图解：Spring 技术补全六阶段（P1~P7）排期、依赖关系与纪律](assets/images/01-spring-six-stage-plan.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：这份计划把 Spring 六项空白（Security、缓存与事件、Testcontainers、自定义 Starter、STOMP、状态机）排成 P1~P6 六个阶段，外加 P7 纯文档的本体原理批次；图里重点画出两条真实依赖链——P1 是 P5 的前置，P1/P2 的公共配置最终被 P4 收编进自动装配。
+
+- **P1 与 P5 是一条链**：`HeaderAuthenticationFilter` 读可信头构造 `UsernamePasswordAuthenticationToken`，STOMP 的 CONNECT 鉴权直接复用同一个 Security 上下文，所以 Security 必须先落地。
+- **P4 是前两个阶段的收敛点**：common 的 security 包与缓存/事件配置先以「可复用配置」形态存在，等 P4 做成 `spring.factories` 自动装配后，11 个服务统一接入，避免复制粘贴配置。
+- **P3 与 P6 独立**：Testcontainers 只依赖本机 Docker，状态机只动 `ai-cs-order`，可与主线并行；但每阶段都要走独立 feature 分支 + `mvn verify` 过 JaCoCo 门禁（行 ≥ 40%、分支 ≥ 30%）才可合并。
+
+> 💡 **核心记忆点**：这套排期真正的价值不是「补了六个技术」，而是把**横切关注点从业务代码里抽出来的顺序**固定下来：先认证授权、再缓存事件、最后统一自动装配——顺序反了就会在 11 个服务里复制 11 份配置。
+
+<!-- VISUAL:END roadmap-01-spring-plan -->
+
+---
+
 ## 〇、总览与排期
 
 | 阶段 | 主题 | 核心产出 | 主要模块 | 预估 |

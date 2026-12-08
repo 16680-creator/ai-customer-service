@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN py-22-pythonic -->
+![图解：24 组反例到正例的 Pythonic 重构——建模、遍历、字符串、判空、资源与异常](assets/images/22-pythonic-refactor.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：清单式的一篇：24 组「Java 味代码 → Pythonic 代码」的对照。价值不在于记条目，而在于看出**同一条原则的多种表现**：减少抽象层级、用语言内建能力替代手写循环、让不可变性显式。
+
+- **建模层**：POJO → `@dataclass`，多余 Builder → 关键字参数，单方法类 → 函数，多余接口 → `Protocol` 或直接不抽。
+- **遍历与聚合层**：`range(len())` → `enumerate`、手写循环 → 推导式、`groupingBy` → `defaultdict`、累加 → `sum`/`any`/`all`、判存在 → `set in`。
+- **表达层**：字符串拼接 → `join`、格式化 → f-string、排序 → `sorted(key=)`、取最大 → `max(key=)`、判空 → truthiness（但 0 是有效值时必须 `is not None`）。
+
+> 💡 **核心记忆点**：两条容易忽略的反模式：为「以后可能要异步」提前写 `async`；生成器只能遍历一次（第二次是空的）——把它包成 list 或重新创建。
+
+<!-- VISUAL:END py-22-pythonic -->
+
+---
+
 ## 一、少写不必要的类和样板代码
 
 ### 1. POJO + getter/setter

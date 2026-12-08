@@ -5,6 +5,22 @@
 
 ---
 
+<!-- VISUAL:BEGIN mw-19-debezium -->
+![图解：Canal 与 Debezium 在架构、投递目标、全量初始化与 offset 管理上的对比](assets/images/19-canal-vs-debezium.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：两家都是「读 binlog 变成事件流」，差别在工程完备度：Canal 轻量直投 RocketMQ，Debezium 跑在 Kafka Connect 里自带全量快照与精确 offset。
+
+- **Canal = 伪装 Slave 的拉协议客户端**：注册成 MySQL 从库 dump binlog，按 instance 过滤库表，转成自定义 JSON 后**直接投 RocketMQ**——一个 server + 一个投递目标，架构简单直白。
+- **Debezium = Kafka Connect 里的 Source Connector**：启动先做 snapshot（按主键分块扫描并记录水位），再切增量读 binlog；offset 存在 Kafka topic，重启精确续传。
+- **最大差异是全量初始化**：Debezium 自带「全量 + 增量」一体，Canal 全量要自己造（本仓用 `sync-kb-to-es.py` + 定时对账补上）。
+- **换捕获工具不改变消费端三板斧**：幂等、乱序、对账永远要在消费端成立，因为 binlog 消费天然 at-least-once。
+
+> 💡 **核心记忆点**：决策树按「下游是什么 MQ」走：RocketMQ → Canal；Kafka + Connect 生态 → Debezium；想直接对变更流做计算 → Flink CDC（底层就是 Debezium）。
+
+<!-- VISUAL:END mw-19-debezium -->
+
+---
+
 ## ⚡ 30 秒速记卡
 
 ```text

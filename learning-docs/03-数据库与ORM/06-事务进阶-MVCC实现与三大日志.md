@@ -7,6 +7,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN db-06-mvcc-logs -->
+![图解：undo 版本链 + ReadView 可见性判定、三大日志分工与两阶段提交](assets/images/06-mvcc-and-logs.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：隔离级别表只说「是什么」，这篇回答「怎么做到的」：RR 凭什么不幻读、读为什么不被写阻塞、断电后已提交订单为什么没丢——答案是 **MVCC（版本链 + ReadView）+ 三大日志 + 两阶段提交**。
+
+- **undo 版本链**：每行隐藏 `DB_TRX_ID`（最近修改它的事务）与 `DB_ROLL_PTR`（指向旧版本）；改一行先抄旧值进 undo 再写新值，串成 `最新值 → v2 → v1` 的链，一职两用（回滚 + MVCC）。
+- **ReadView 判可见**：`trx_id == creator` 可见；`< min_trx_id` 已提交可见；`>= max_trx_id` 不可见；中间区间看是否在 `m_ids`（未提交 → 沿 `roll_ptr` 回退重判）。**RC 每条 SELECT 拍一张，RR 只在首次快照读拍一张**。
+- **三大日志分工**：redo（引擎层物理，崩溃恢复保已提交不丢）、undo（引擎层逻辑旧值，回滚 + MVCC）、binlog（Server 层逻辑，复制 + 归档 + Canal）。
+
+> 💡 **核心记忆点**：UPDATE 落盘五步：Buffer Pool 改脏页 → 写 undo → 写 redo(prepare) → 写 binlog 并 fsync → redo 置 commit。**binlog 当裁判**：恢复时 redo 处于 prepare 就查 binlog，完整则提交、不完整则回滚。
+
+<!-- VISUAL:END db-06-mvcc-logs -->
+
+---
+
 ## 一、为什么隔离级别表不够用
 
 `orders` 表的支付回调场景：用户手点 + 渠道重试，两个事务并发改同一订单；同时客服后台在查这张订单。三个问题：

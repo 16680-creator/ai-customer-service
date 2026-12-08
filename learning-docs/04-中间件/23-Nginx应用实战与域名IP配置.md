@@ -5,6 +5,29 @@
 
 ---
 
+<!-- VISUAL:BEGIN mw-23-nginx-practice -->
+![图解：从输入域名到 Nginx 匹配 server_name 的五步链路与生产上线五步](assets/images/23-nginx-domain-to-server.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：一次访问其实是两件事的接力：DNS 把域名翻译成 IP（找到机器），`server_name` 把请求分给正确的 server 块（找到网站）。这张图把两件事和上线五步连起来。
+
+- **配置只有五层壳**：全局块（worker 数/日志）→ `events`（连接上限）→ `http`（gzip/mime）→ `upstream` 后端池 → `server`（虚拟主机）→ `location`（URL 路由）；自己写的配置放 `/etc/nginx/conf.d/*.conf` 一域名一文件。
+- **location 优先级要背**：`= /login` 精确 > `^~ /api/` 前缀（命中后不再看正则）> `~ \.php# 23-Nginx 应用实战与域名 IP 配置：从配置到上线
+
+> **定位**：[13-Nginx与OpenResty反向代理](13-Nginx与OpenResty反向代理.md) 讲的是"认知坐标系"（是什么、为什么快），本篇是**动手配置篇**：Nginx 到底怎么用、负载均衡到底怎么配、域名和 IP 到底怎么关联起来——每一步给出可直接复制的配置和验证命令。内容不绑定本仓，通用性优先。
+> 前置阅读：[13-Nginx与OpenResty反向代理](13-Nginx与OpenResty反向代理.md)（master-worker / epoll / 四个核心词）。
+
+---
+
+ 正则（按书写顺序）> `/` 普通前缀（最长者胜）；`/apiv2/x` 命中的是 `/apiv2/` 不是 `/api/`。
+- **负载均衡骨架就两句**：`upstream` 定义后端池 + `location` 里 `proxy_pass` 指向池名；策略默认轮询，常用 `weight` / `ip_hash` / `least_conn` / `hash $arg_userId consistent`；被动健康检查靠 `max_fails=3 fail_timeout=15s`。
+- **上线五步缺一不可**：买域名 → DNS 配 A 记录指向公网 IP → ICP 备案（国内 80/443 必须）→ 安全组与系统防火墙放行端口 → Nginx 绑域名并配证书。
+
+> 💡 **核心记忆点**：`curl -H "Host: www.example.com" http://公网IP` 是排障神器：能通说明 Nginx 没问题、是 DNS/hosts 的锅；不能通就是 server_name 或端口的问题。
+
+<!-- VISUAL:END mw-23-nginx-practice -->
+
+---
+
 ## ⚡ 30 秒速记卡
 
 ```text

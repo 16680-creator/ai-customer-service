@@ -4,6 +4,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN py-readme-roadmap -->
+![图解：10-Python服务 定位、两种混合架构模式与 Java 整合三件套地图](assets/images/00-python-service-roadmap.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：Python 在本项目里不是替代 Java，而是「快速迭代 + AI 应用 + 数据处理」的补位角色；图中把能力定位、旁路/编排两种混合架构模式、Nacos 注册 + Feign 调用 + OTel 追踪三件套整合方式收在一页。
+
+- **什么时候用 Python**：AI 对话 / RAG / Embedding、数据处理报表、MVP 快速原型、网关后的轻量内部服务；**不要**用在核心支付 / 订单 / 库存（强事务）与 CPU 密集计算。
+- **两种架构模式**：**旁路模式**（Java 网关分流，Python 可独立扩缩、故障隔离、降级容易，推荐）与**编排模式**（Java 编排服务把 Python 作为必要环节串起来，不可降级）。
+- **与 Spring Cloud 整合三件套**：Nacos 注册服务实例、Java 侧 `@FeignClient(name = "ai-cs-py-chat")` 声明式调用、OpenTelemetry `FastAPIInstrumentor` 注入追踪并与 Java 共用同一 Jaeger 后端（`trace_id` 必须一致）。
+
+> 💡 **核心记忆点**：性能关键在异步：`httpx.AsyncClient` + `asyncio.gather` 让 100 个外部请求 1 秒完成，而同步 `requests` 会让所有请求排队——Python 服务里严禁出现阻塞 I/O！
+
+<!-- VISUAL:END py-readme-roadmap -->
+
+---
+
 ## 📚 章节导航
 
 | 章节 | 核心内容 | 难度 | 适用场景 |

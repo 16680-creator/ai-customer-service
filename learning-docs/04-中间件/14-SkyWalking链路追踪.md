@@ -5,6 +5,22 @@
 
 ---
 
+<!-- VISUAL:BEGIN mw-14-skywalking -->
+![图解：SkyWalking Agent 字节码增强、OAP 聚合、存储与 UI 的四段架构及与本仓手写链路的对照](assets/images/14-skywalking-apm-architecture.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：APM 就是把「翻日志对时间戳拼链路」这件手工活平台化。SkyWalking 靠 javaagent 在类加载期改字节码做到零侵入，与本仓手写的 `TraceInterceptor` 是同一问题的两派答案。
+
+- **四段架构**：业务服务 ──加载时织入──► Agent ──gRPC 上报 Span──► OAP（聚合/采样）──► UI（拓扑/追踪），OAP 落 ES / BanyanDB / H2。
+- **无侵入原理**：启动加 `-javaagent:skywalking-agent.jar`，JVM 加载类时 Agent 按插件规则（okhttp/MySQL/RocketMQ/Feign…）用 ByteBuddy 在方法前后插入「创建 Span / 上报」逻辑，业务代码与依赖零改动。
+- **概念对照本仓手写链路**：Trace ↔ `requestId`，Span（entry/exit/local）↔ `llm_trace` 步骤，Segment ↔ 单服务内 trace 段，跨进程 `sw8` 头 + 跨线程装饰线程池 ↔ `TraceContextHolder.capture()/restore()`。
+- **选型边界**：要快要全、团队熟 SkyWalking → 上它；要标准协议、Grafana 一体化 → OTel/Tempo（本仓已拼好）。两者可并存：Collector 把 OTLP 同时转发 Tempo 与 SkyWalking。
+
+> 💡 **核心记忆点**：通用 APM ≠ AI 可观测：SkyWalking 对 LLM 语义（token / 模型 / 成本）没有内建模型，这正是自建 `ModelUsageRecorder` 与它互补而非重叠的原因。
+
+<!-- VISUAL:END mw-14-skywalking -->
+
+---
+
 ## ⚡ 30 秒速记卡
 
 ```text

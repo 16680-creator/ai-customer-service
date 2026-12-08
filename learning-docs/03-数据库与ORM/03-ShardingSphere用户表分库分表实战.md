@@ -2,6 +2,21 @@
 
 > 2026-08 落地记录：用户表 `sys_user` 分库分表（2 库 × 4 表，取 ID 后四位取模）。
 
+<!-- VISUAL:BEGIN db-03-sharding -->
+![图解：ShardingSphere 用户表 2 库 × 4 表路由拓扑与单表收敛](assets/images/03-sharding-route.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：用户表 `sys_user` 按 ID 后四位取模拆成 **2 库 × 4 表 = 8 张物理表**；`sys_role` / `sys_user_role` 不分片，留在 `user_db`。图中给出路由算法、拓扑与踩坑清单。
+
+- **路由算法**：取 ID 十进制末尾最多 4 位转整数 → 库 = `后四位 % 2`、表 = `后四位 % 4`；如 `id=12345678` → `"5678"` → `user_db_0.sys_user_2`。
+- **分片键必须写入前可知**：所以分片表禁用 `IdType.AUTO`，一律 `ASSIGN_ID` 雪花（见 04 篇），非分片键查询（如按 username 登录）只能广播到 2 库聚合。
+- **单表收敛靠 `!SINGLE`**：`tables` 必须收窄成 `user_db.*`，写成 `*.*` 会把分片实际表也当成单表；`uk_username` 只在单表内生效，全局唯一靠应用层查重。
+
+> 💡 **核心记忆点**：ShardingSphere 5.5.0 三件套：数据源属性**平铺**（不能用 `props:` 子 map）、补 `jaxb-runtime`（JDK 9+ 缺 JAXB）、显式配 `mode` 且把 H2 提为 runtime（Memory 模式已移除）。
+
+<!-- VISUAL:END db-03-sharding -->
+
+---
+
 ## 一、分片设计
 
 | 项 | 方案 |

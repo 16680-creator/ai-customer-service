@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN mw-readme -->
+![图解：04-中间件 24 篇学习地图（A 工程在用 / B 认知拓展 / C 实战补强）](assets/images/00-middleware-roadmap.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：本模块 24 篇按「工程在用 → 认知拓展 → 动手实战」三批推进：A 批 12 篇全部有部署物可对照代码，B 批 10 篇只建坐标系并逐篇标注引入决策，C 批 1 篇是 Nginx 动手配置篇。
+
+- **A 批（01~12，工程在用）**：Redis、RocketMQ、ES、MinIO、SSE/WebSocket、Sentinel、Redisson、事务消息与死信、治理中间件部署、MongoDB 归档、Canal CDC、Kafka 双栈——每篇都能在 `deploy/` 与业务代码里找到锚点。
+- **B 批（13~22，认知拓展）**：Nginx/OpenResty、SkyWalking、Dubbo、ZK/etcd、Caffeine 两级缓存、gRPC、Debezium、pgvector、RabbitMQ、Eureka/Consul——学原理建对照，不引入。
+- **C 批（23，动手补强）**：Nginx 负载均衡 + 域名/IP/备案/证书全链路，每步给可复制配置与验证命令。
+
+> 💡 **核心记忆点**：验收标准是每篇文末「学习检查清单」全部能勾上，并能对着图讲出 ≥3 个本仓真实锚点（类名、配置项、端口）。
+
+<!-- VISUAL:END mw-readme -->
+
+---
+
 ## 一、文档地图
 
 ### A. 工程在用（01~12，全部有部署物）

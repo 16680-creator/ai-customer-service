@@ -5,6 +5,22 @@
 
 ---
 
+<!-- VISUAL:BEGIN mw-21-rabbitmq -->
+![图解：AMQP 生产者、交换器、绑定、队列与消费者五元模型及四种交换器](assets/images/21-rabbitmq-amqp-model.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：RabbitMQ 的灵魂是把「路由」从 topic 里拆出来做成可编程层：Producer → Exchange → Binding → Queue → Consumer。四种交换器决定同一事件如何分发给不同订阅方。
+
+- **四种交换器**：`direct` 按 routing key 精确匹配、`topic` 通配（`order.*` / `order.#`）、`fanout` 无脑广播到所有绑定队列、`headers` 按消息头匹配（少用）。
+- **可靠性三板斧**：生产端 `publisher confirm`（broker 异步 ack）+ mandatory/备份交换器；broker 端消息与队列持久化 + 仲裁队列（Raft 副本，替代镜像队列）；消费端手动 ack、`basicNack(requeue)`、重试上限后进 DLX 死信交换器。
+- **两个能力缺失要靠模拟**：无事务消息（用「本地消息表 + confirm 回调扫表补发」代替），无原生延迟（用 TTL + 死信队列，或 delayed-message 插件）。
+- **三套 MQ 收口**：RabbitMQ 万~十万/s 吞吐但路由最强、协议生态最广（AMQP + STOMP/MQTT 插件）；RocketMQ 十万/s+ 且有事务与延迟；Kafka 百万/s 面向日志与流式。
+
+> 💡 **核心记忆点**：本项目明确不引入 RabbitMQ——已有 RocketMQ 主力 + Kafka 双栈，第三套只增加运维面与心智负担；重评触发条件是「复杂事件分发规则」或「需要 MQTT/STOMP 多协议」。
+
+<!-- VISUAL:END mw-21-rabbitmq -->
+
+---
+
 ## ⚡ 30 秒速记卡
 
 ```text

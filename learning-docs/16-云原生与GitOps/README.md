@@ -6,6 +6,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN cloud-readme -->
+![图解：云原生与 GitOps 模块知识地图与三阶段学习路线](assets/images/00-cloud-native-gitops-roadmap.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：本模块只解决一件事：**把「跑起来」升级为「可治理地交付」**。它与 `07-运维部署` 严格分工——那边讲怎么搭，这边只讲增量：Helm 化、资源治理、GitOps、网络纵深、Service Mesh 决策、镜像供应链、配置漂移治理、manifest 补全。
+
+- **交付形态演进（01、08）**：仓库现状是 8 份手写 manifest、**骨架 87% 重复**（Service 先 Deployment 后、`imagePullPolicy: IfNotPresent`、tcpSocket 探针参数全一样），`product-service.yaml` 更是「另一个 team 写的」——namespace `aics`、httpGet 探针、资源档位都不同。Helm 用一个 chart + `range` 渲染全部服务，values 覆盖链解决多环境差异。
+- **运行时治理与网络（02、04）**：requests/limits 与 QoS 三等级（8 份清单**全部是 Burstable**）、探针三兄弟的五个参数陷阱、HPA/VPA/KEDA/PDB；Pod 网络三条基本原则、Service 四种类型、kube-proxy 的 iptables vs IPVS、CoreDNS 双轨寻址、Ingress vs Gateway API、NetworkPolicy。
+- **GitOps 与供应链（03、06、07、05）**：push 模型的三个真实痛点 → ArgoCD pull 模型（Application / App of Apps / 镜像 tag 回写 / 漂移自愈）；镜像层缓存、jlink、非 root、只读 fs、Trivy + SBOM + cosign；配置漂移六处实证与三集合对账；Service Mesh 的职责边界决策。
+
+> 💡 **核心记忆点**：本模块的诚实纪律：每一篇都先盘点**现状实证（file:line）**再谈目标态。面试时讲「我把这 8 份清单收敛成一个 chart」比讲「我会 Helm」有价值得多。
+
+<!-- VISUAL:END cloud-readme -->
+
+---
+
 ## 一、为什么在 Docker/K8s/Jenkins 之后还要单独学这一层
 
 07-运维部署 回答"这个项目怎么部署"；本模块回答"如果这是一个 20 人团队维护的生产系统，还缺什么"。

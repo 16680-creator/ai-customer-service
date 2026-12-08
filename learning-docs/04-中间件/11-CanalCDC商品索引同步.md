@@ -9,6 +9,22 @@
 
 ---
 
+<!-- VISUAL:BEGIN mw-11-canal -->
+![图解：Canal CDC 从 MySQL Binlog 到 Elasticsearch 索引的七步链路](assets/images/11-canal-cdc-chain.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：商品改价后 ES 不会自动变。Canal 伪装成 MySQL 从库订阅 Binlog，把「数据库真实发生的变更」变成事件流，搜索服务用固定文档 id 做幂等 upsert。
+
+- **为什么不用业务双写**：双写有失败窗口（MySQL 成功 ES 失败 / ES 成功 MySQL 失败），而且创建、改价、上下架、扣库存、逻辑删除、批量导入、后台脚本、SQL 修复**每个写入口**都要记得同步，漏一个索引就过期。
+- **Binlog 必须 ROW + FULL**：`binlog-format=ROW` 记录每行前后镜像（`stock=100 → 99`），`binlog-row-image=FULL` 保证 DELETE 与部分 UPDATE 也能拿到 id/name/price/status/deleted 全字段。
+- **Canal Server 与 Adapter 分工**：Server 连接 MySQL 模拟 Slave 解析 Binlog；Adapter 把事件投递到 RocketMQ `c-product-sync`。不让 Adapter 直写 ES 是为了让 Search 掌握 mapping、upsert 与删除策略。
+- **幂等靠固定文档 id**：`docId = row.get("id")`，同一 UPDATE 重复投递只是覆盖同一文档；DELETE 重复执行第二次文档不存在即忽略。
+
+> 💡 **核心记忆点**：ES 异常必须抛 `IllegalStateException`——吞掉异常会让 RocketMQ 认为消费成功，索引事件永久丢失。
+
+<!-- VISUAL:END mw-11-canal -->
+
+---
+
 ## 一、先理解：为什么 MySQL 改了，Elasticsearch 不会自动变
 
 本项目中：

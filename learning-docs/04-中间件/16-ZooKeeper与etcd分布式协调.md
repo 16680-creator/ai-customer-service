@@ -5,6 +5,22 @@
 
 ---
 
+<!-- VISUAL:BEGIN mw-16-zk-etcd -->
+![图解：ZooKeeper、etcd 与 Nacos 在共识、通知、存活机制上的三方对照](assets/images/16-zk-etcd-nacos.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：协调中间件解决四件事：选主、分布式锁、元数据存储、变更通知。三家差别落在三个轴上：CP 还是 AP、推还是拉、一次性铃还是连续流。
+
+- **为什么这类场景必须 CP**：「谁是主 / 锁归谁」不允许出现两个真相，宁可暂时不可用（选不出主）也不能脑裂——与 Redis 缓存「宁可失效回源」的 AP 取舍是坐标系两端。
+- **ZK**：ZNode 树 + 临时节点（会话断自动删）+ 临时顺序节点（序号最小者持锁，其余只 Watch 前一个以避免惊群）+ 一次性 Watcher + ZAB 共识。
+- **etcd**：扁平 KV + MVCC（revision 对应 K8s `resourceVersion`）+ Raft + 按 revision 订阅的 Watch **流**（informer/list-watch 地基）+ Lease 租约（过期自动清理挂载的 KV）。
+- **Nacos 一家通吃两派**：临时实例走 Distro（AP 异步复制），持久实例走 Raft（CP），2.x 用 gRPC 长连接推送与保护阈值。
+
+> 💡 **核心记忆点**：「会话/租约在，数据在；断了，自动清」——ZK 临时节点与 etcd Lease 是同一思想的两版实现；区别只在 Watcher 是「响一次铃」而 Watch 是「连续流」。
+
+<!-- VISUAL:END mw-16-zk-etcd -->
+
+---
+
 ## ⚡ 30 秒速记卡
 
 ```text

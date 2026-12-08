@@ -5,6 +5,22 @@
 
 ---
 
+<!-- VISUAL:BEGIN mw-18-grpc -->
+![图解：Protobuf 编码、HTTP/2 传输与 gRPC 四种流模式的分层关系](assets/images/18-grpc-protobuf-flow.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：gRPC = Protobuf（契约 + 编码）+ HTTP/2（传输）+ 四种流模式。三层各解决一个问题：编码决定体积，HTTP/2 决定并发，流模式决定语义。
+
+- **Protobuf 又小又快**：编码里只有 `tag(field_number + wire_type)` + varint，没有字段名文本；`{"productId":1001,"quantity":2}` 从 33 字节压到 6 字节，默认值不占字节。
+- **兼容性铁律**：字段号永不复用、不修改，只加不删，删掉的字段标 `reserved`——这就是它能当「跨语言强契约」的原因。
+- **四种流模式**：unary（一请求一响应）、server-streaming（≈ 本仓 SSE 逐 token 推送，语义完全同构）、client-streaming（批量上传/埋点）、bidi（聊天室/语音）。
+- **HTTP/2 给的是多路复用**：一条 TCP 连接并发多条流，解 HTTP/1.1 队头阻塞；副作用是 K8s/网关下连接内均衡失效，生产要配客户端侧负载均衡。
+
+> 💡 **核心记忆点**：`deadline` 会随调用链向下传播（父调用剩多少，子调用上限多少），这比 Feign「各配各的超时」更先进；对外 API 永远留 REST/SSE，内部高密度跨语言链路才值得上 gRPC。
+
+<!-- VISUAL:END mw-18-grpc -->
+
+---
+
 ## ⚡ 30 秒速记卡
 
 ```text

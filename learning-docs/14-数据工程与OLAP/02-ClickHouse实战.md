@@ -6,6 +6,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN data-02-clickhouse -->
+![图解：ClickHouse 引擎选型、建表分区排序键、物化视图预聚合与导入迁移全流程](assets/images/02-clickhouse-mergetree-pipeline.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：本篇是 **ClickHouse 未落地（⚠️ B 类缺口）的目标态设计**：把 `model_usage` 计量表从 MySQL 迁到 CH，验收标准是「按天/按 scenario 的 token 与费用报表秒级出数」。图里按 **引擎选型 → 建表（分区+排序键）→ 物化视图预聚合 → 批量导入与迁移** 四步走通。
+
+- **先选引擎再谈优化**：明细流水用 `MergeTree`（只归并不去重，承接 `model_usage`），CDC 重放用 `ReplacingMergeTree(version)`（合并时按 ORDER BY 键去重、留版本最新），报表加速用 `AggregatingMergeTree`（存聚合中间状态，`count(distinct)`/`avg` 不会加错）。
+- **分区管「删和剪」，排序键管「读多快」**：`PARTITION BY toYYYYMM(create_time)` 让查询剪枝与 TTL 整分区秒级删除成为可能；`ORDER BY (create_time, scenario, model)` 是查询性能第一决定因素——它同时决定了 RLE 压缩能否生效（见 01 篇 §3）。
+- **预聚合靠物化视图，写入时「顺手」算**：明细表保本源，物化视图把 `按天×scenario×model` 的聚合状态写进 `model_usage_day`，看板查询直接读预聚合表；导入走 HTTP `JSONEachRow` 攒批（每批 1 万~100 万行），幂等重放靠 `request_id` 排重或 ReplacingMergeTree。
+
+> 💡 **核心记忆点**：反模式三条：**逐条 INSERT**（小 part 触发 too many parts）、**用 `latest` 之外的模糊 tag 做灰度**、**把 ReplacingMergeTree 当写入时去重**（去重只发生在 merge 时，查询必须配 `FINAL` 或 `argMax()`）。
+
+<!-- VISUAL:END data-02-clickhouse -->
+
+---
+
 ## 一、先结论：引擎选型速查
 
 | 引擎 | 合并时行为 | 用它当表"像什么" | 本项目对应场景 |

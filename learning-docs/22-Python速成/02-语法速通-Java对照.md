@@ -5,6 +5,21 @@
 
 ---
 
+<!-- VISUAL:BEGIN py-02-syntax -->
+![图解：Java 与 Python 语法逐条对照——类型、控制流、容器、函数、异常与语法糖](assets/images/02-syntax-java-map.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：这一篇把日常 90% 的语法按「Java 写法 → Python 写法」逐条对齐，重点标出**语义不同而非写法不同**的地方：除法、真值判断、for 没有三段式、异常没有 checked、参数体系远比 Java 丰富。
+
+- **第一坑是除法与真值**：`/` 永远返回 float，`//` 才是向下取整整除（负数 `-7//2 == -4`）；判空统一写 `not x`，但 `0`/`""` 也是假值，**0 是有效值时必须用 `is not None`**。
+- **控制流换了一整套**：`elif` 没有 `else if`；三元表达式顺序是 `真值 if 条件 else 假值`；`for` 只吃可迭代对象，下标用 `enumerate`、计数用 `range`、并行用 `zip`；`for-else` 在未 break 时执行 else。
+- **语法糖是提速关键**：链式比较 `a < b < c`、海象 `:=`、解包 `*`/`**`、`or` 短路默认值、一行交换、生成器表达式惰性求值、`in` 成员判断（list O(n) vs set O(1)）。
+
+> 💡 **核心记忆点**：不要把 Java 习惯带进来：不需要 getter/setter、不需要接口、不需要重载——Python 用默认参数 + `*args/**kwargs` + 仅关键字参数一次性覆盖 Java 的重载与 Builder。
+
+<!-- VISUAL:END py-02-syntax -->
+
+---
+
 ## 一、第一印象：同一个程序，两种写法
 
 **Java**

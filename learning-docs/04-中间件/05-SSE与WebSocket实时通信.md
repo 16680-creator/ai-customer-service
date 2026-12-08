@@ -9,6 +9,22 @@
 
 ---
 
+<!-- VISUAL:BEGIN mw-05-sse-ws -->
+![图解：SSE 单向流式推送与 WebSocket 双向长连接的机制对比](assets/images/05-sse-vs-websocket.png)
+
+> **🖼️ 一图看懂（对照图中模块阅读）**：本项目两个实时场景恰好对应两种技术：AI 对话打字机用 SSE，站内通知推送用 WebSocket——差别不在「哪个更先进」，而在「要不要服务端主动收客户端消息」。
+
+- **SSE = HTTP 长响应**：`Content-Type: text/event-stream`，响应体不断写 `data: xxx\n\n`；Spring AI 的 `stream().content()` 返回 `Flux<String>`，每个元素是一个 token，浏览器 `EventSource` 自动重连。
+- **WebSocket = 协议升级后的双向长连接**：`@EnableWebSocket` 注册 `/ws/notify`，Handler 继承 `TextWebSocketHandler`，用 `ConcurrentHashMap<String, WebSocketSession>` 维护 userId → session。
+- **四个生命周期决定可靠性**：连接建立（put）、收到 `ping` 回 `pong` 心跳、连接关闭（remove）、`sendMessageToUser` / `broadcastMessage` / `getOnlineCount`。
+- **两个必踩的坑**：`extractUserId` 从 URI query `?userId=100` 取值极易伪造，生产必须改成 Token 鉴权；Nginx/网关要透传 `Upgrade` 头并调大 `proxy_read_timeout`，否则 30s~60s 就被掐断。
+
+> 💡 **核心记忆点**：选择口诀：**只要服务端往客户端推 → SSE；需要客户端随时上行（聊天、协作、游戏）→ WebSocket**。SSE 复用 HTTP，浏览器自动重连，复杂度低一半。
+
+<!-- VISUAL:END mw-05-sse-ws -->
+
+---
+
 ## 一、为什么需要实时通信？
 
 ```
