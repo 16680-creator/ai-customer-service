@@ -174,6 +174,22 @@ aics:
     # Mongo 对话审计归档：默认关闭，Redis+MQ/message 表主链路不变
     mongo-archive:
       enabled: ${MONGO_ARCHIVE_ENABLED:false}
+  # ===== 智能客服 Agent 编排（005-after-sales-agent） =====
+  # 键名与 com.aics.chat.agent.AgentProperties 一一对应，显式写出便于调参；当前值 = 代码默认值
+  agent:
+    max-steps: 12                    # 单次 run 最大步骤数，超限降级
+    step-timeout-ms: 15000           # 单步超时（毫秒）
+    total-timeout-ms: 60000          # 整体编排超时（毫秒）
+    confirm-timeout-minutes: 10      # 写操作确认凭证有效期（分钟）
+    intent-threshold: 0.6            # 意图置信度路由阈值，低于则兜底/转人工
+    price-tolerance: 0.15            # 同价位推荐价格浮动区间（±15%）
+    rule-knowledge-base: after-sale-rules  # 售后规则知识库标识（knowledge_db.kb_document）
+    rule-top-k: 3                    # 售后规则 RAG 检索 TopK
+    rule-similarity-threshold: 0.7   # 售后规则检索相似度阈值
+    sentiment-handoff: ANGRY         # 触发转人工的情绪枚举
+    write-retry-times: 1             # 写操作失败重试次数
+    llm-intent-enabled: true         # LLM 意图识别开关（false 直接走规则兜底）
+    recommend-limit: 3               # 同价位商品推荐返回条数上限
   cache:
     # 向量缓存：相同文本的 Embedding 不再重复调用向量化 API（L1 进程内 LRU + L2 Redis）
     vector:

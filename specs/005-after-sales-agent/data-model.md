@@ -93,7 +93,7 @@
 
 索引：uk_ticket_no、idx_run_id、idx_user_id、idx_status
 
-## 6. 售后规则种子文档（知识库 chat_db.kb_document，knowledge_base 标识 "after-sale-rules"）
+## 6. 售后规则种子文档（知识库 knowledge_db.kb_document，knowledge_base 标识 "after-sale-rules"）
 
 以 kb_document 行形式交付 3 条规则（标题 ASR-001/002/003），内容含条款编号、适用动作、条件、期限、引用编号，供 PolicyCheckTool RAG 检索与集成测试使用：
 
