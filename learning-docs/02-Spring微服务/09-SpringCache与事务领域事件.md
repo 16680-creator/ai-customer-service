@@ -321,8 +321,110 @@ void handle(OrderPaidEvent event) {
 | AFTER_ROLLBACK | 回滚后 | 补偿告警 |
 | AFTER_COMPLETION | commit/rollback 都执行 | 资源清理 |
 
+#### 2.4.1 完整代码样例
+
+下面用一个示意事件 `OrderCreatedEvent` 演示：在 `@Transactional` 方法内发布事件，四种 phase 各有一个监听器。
+
+```java
+// 1. 事件对象（record 天然不可变）
+public record OrderCreatedEvent(String orderNo, Long userId) {
+}
+```
+
+```java
+// 2. 在事务内发布：此时只是登记事件，监听器不会立即执行
+@Service
+@RequiredArgsConstructor
+public class OrderService {
+
+    private final ApplicationEventPublisher eventPublisher;
+    private final OrderMapper orderMapper;
+
+    @Transactional(rollbackFor = Exception.class)
+    public void createOrder(String orderNo, Long userId) {
+        orderMapper.insert(new Order(orderNo, userId));
+        eventPublisher.publishEvent(new OrderCreatedEvent(orderNo, userId));
+    }
+}
+```
+
+```java
+// 3. 四个阶段的监听器
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class OrderCreatedEventListener {
+
+    private final RocketMQTemplate rocketMQTemplate;
+
+    /**
+     * BEFORE_COMMIT：提交前执行，还在原事务里。
+     * 抛 RuntimeException 可阻止本次提交，让事务回滚。
+     */
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
+    public void beforeCommit(OrderCreatedEvent event) {
+        log.info("BEFORE_COMMIT: orderNo={}", event.orderNo());
+
+        // 同事务内最后校验，例如优惠券最终状态
+        if (event.orderNo() == null || event.orderNo().isBlank()) {
+            throw new IllegalStateException("orderNo 不能为空，阻止提交");
+        }
+    }
+
+    /**
+     * AFTER_COMMIT：默认值，不写 phase 也是它。
+     * 事务已经提交，这里的异常不能回滚原事务。
+     */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void afterCommit(OrderCreatedEvent event) {
+        log.info("AFTER_COMMIT: orderNo={}", event.orderNo());
+
+        try {
+            rocketMQTemplate.convertAndSend("notify-topic", Map.of(
+                    "userId", String.valueOf(event.userId()),
+                    "content", "订单创建成功：" + event.orderNo()));
+        } catch (Exception e) {
+            // 事务已提交，这里抛异常也回滚不了，只能记录、重试或补偿
+            log.error("提交后发送通知失败: orderNo={}", event.orderNo(), e);
+        }
+    }
+
+    /**
+     * AFTER_ROLLBACK：事务已经回滚后执行。
+     * 适合告警、记录失败审计，不能恢复已经回滚的数据。
+     */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_ROLLBACK)
+    public void afterRollback(OrderCreatedEvent event) {
+        log.warn("AFTER_ROLLBACK: 订单创建失败，orderNo={}", event.orderNo());
+    }
+
+    /**
+     * AFTER_COMPLETION：commit 或 rollback 都会执行。
+     * 不区分成败，适合释放资源、清理本地缓存。
+     */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMPLETION)
+    public void afterCompletion(OrderCreatedEvent event) {
+        log.info("AFTER_COMPLETION: orderNo={}", event.orderNo());
+    }
+}
+```
+
+执行顺序：
+
+```text
+提交成功：                 BEFORE_COMMIT → 数据库 commit → AFTER_COMMIT → AFTER_COMPLETION
+业务抛异常回滚：           AFTER_ROLLBACK → AFTER_COMPLETION（BEFORE_COMMIT / AFTER_COMMIT 不执行）
+BEFORE_COMMIT 抛异常：     本次提交被转为回滚
+```
+
 注意：AFTER_COMMIT 时主事务已提交，此时监听器里的 DB 写操作需要 `REQUIRES_NEW` 才能提交；
 本项目监听器只发 MQ，不涉及新 DB 事务。
+
+补充注意：
+
+- `@TransactionalEventListener` 默认只在发布事件时存在 Spring 事务才执行，无事务发布会直接跳过；需要无事务也执行时加 `fallbackExecution = true`。
+- `AFTER_COMPLETION` 本身不区分提交还是回滚。要按结果处理，可注册 `TransactionSynchronization` 并重写 `afterCompletion(int status)`，比较 `STATUS_COMMITTED` 与 `STATUS_ROLLED_BACK`。
+- **和 Seata 的边界**：`@TransactionalEventListener` 只挂在 Spring 本地事务的 `TransactionSynchronization` 上，不代表 Seata 全局事务成功。`@GlobalTransactional` 的 AT 模式一阶段就会提交本地分支并触发 `AFTER_COMMIT`，若后续全局回滚，通知可能已经发出。跨服务的全局事务不要只靠 `AFTER_COMMIT` 发不可回滚的副作用，应使用事务消息或 Outbox。本项目 `OrderPaidEventListener` 所在的 `confirmPay` 只有本地 `@Transactional`，没有 `@GlobalTransactional`，因此当前写法成立。
 
 ## 三、代码与验证
 
