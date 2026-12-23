@@ -297,12 +297,61 @@ public class PaySchemaInitializer implements ApplicationRunner {
 | setter 注入 | `@Autowired setXxx()` | 可选依赖方便 | 对象可能处于"注入一半"的状态 |
 | 字段注入 | `@Autowired private X x;` | 写起来最短 | 无法设 final、单测要反射/起容器、隐藏循环依赖 |
 
+#### 三种注入写法样例（同一个依赖，三种写法）
+
+**① 构造器注入（推荐）**
+
+```java
+@Service
+public class OrderService {
+    private final OrderMapper orderMapper;
+
+    // Spring 4.3+：类里只有一个构造器时，@Autowired 可以省略
+    public OrderService(OrderMapper orderMapper) {
+        this.orderMapper = orderMapper;
+    }
+}
+
+// 等价写法（项目主流）：Lombok 为 final 字段生成上面的构造器
+@Service
+@RequiredArgsConstructor
+public class OrderService {
+    private final OrderMapper orderMapper;
+}
+```
+
+**② setter 注入**
+
+```java
+@Service
+public class OrderService {
+    private OrderMapper orderMapper;
+
+    @Autowired
+    public void setOrderMapper(OrderMapper orderMapper) {
+        this.orderMapper = orderMapper;
+    }
+}
+```
+
+**③ 字段注入（不推荐）**
+
+```java
+@Service
+public class OrderService {
+    @Autowired
+    private OrderMapper orderMapper;
+}
+```
+
+> 对照：① 字段 `final`、构造完就齐全，单测可直接 `new OrderService(mockMapper)`；② 适合可选依赖（`@Autowired(required = false)`），但对象可能"注入一半"；③ 写起来最短，但无法 `final`、单测要反射或起容器、掩盖循环依赖。
+
 **项目的选择：构造器注入为主流**。证据遍布全仓：
 
 ```java
 // ai-cs-order/src/main/java/com/aics/order/service/impl/OrderServiceImpl.java:44-59
 @Service
-@RequiredArgsConstructor                       // ← Lombok 为所有 final 字段生成构造器
+@RequiredArgsConstructor                       // ← Lombok 为所有未初始化的 final 字段 + @NonNull 字段生成构造器
 public class OrderServiceImpl implements OrderService {
     private final OrderMapper orderMapper;      // ← final：一旦注入不可再改
     private final ApplicationEventPublisher eventPublisher;
@@ -310,11 +359,21 @@ public class OrderServiceImpl implements OrderService {
 }
 ```
 
-**为什么项目几乎不用字段注入？三个理由（面试可直接答）**：
+> **Q：`@RequiredArgsConstructor` 和 `@Autowired` 同时写了，用哪个注入？**
+> 不是二选一。`@RequiredArgsConstructor` 是 Lombok 编译期注解，只负责**生成构造器**（参数=所有未初始化的 `final` 字段和 `@NonNull` 字段），自己不做注入；Spring 4.3+ 发现类里只有一个构造器就会**自动拿它做构造器注入**，不需要写 `@Autowired`。如果类里另有字段贴了 `@Autowired`，那个字段走**字段注入**、在构造完成后的属性填充阶段执行。所以：`final` 字段→构造器注入，`@Autowired` 字段→字段注入，两拨各自生效。
+> 若是把 `@Autowired` 写在构造器上：用 Lombok 的 `@RequiredArgsConstructor(onConstructor_ = @Autowired)` 就能给生成的构造器贴上；多个构造器时用来指定选哪个，单构造器时是多余的。**推荐统一用 `@RequiredArgsConstructor` + `private final`，不要和 `@Autowired` 字段混用。**
 
-1. **fail-fast**：少了 Bean，启动即失败，而不是运行到某行才 NPE；
-2. **可测性**：单测直接 `new OrderServiceImpl(mock1, mock2, ...)`，不需要启动 Spring 容器；
-3. **循环依赖早暴露**：构造器环依赖启动直接报错（详见第五节），逼你重新设计而不是"用魔法蒙混过关"。
+**为什么字段注入从"以前常用"变成"不推荐"？（面试可直接答）**：
+
+> 先纠正：`@Autowired` 贴字段**没有被废弃**，Spring 仍然支持——是"不推荐"，不是"不能用"。
+
+1. **不能 `final`，对象可变**：注入完还能被改；依赖不是构造完成时的"不变量"。构造器注入的字段 `final`，可安全发布、线程安全。
+2. **依赖被藏起来了**：构造器签名一眼看出依赖的数量和类型；字段注入从类签名什么都看不出，容易一路堆成 20 个 `@Autowired` 的"上帝类"却没人报警。
+3. **fail-fast 差**：少了 Bean，字段注入的对象照样能 `new` 出来（字段是 null，运行到才 NPE）；构造器注入缺依赖**启动就报错**。
+4. **单测难**：字段注入要反射赋值（`ReflectionTestUtils`）、`@InjectMocks` 或起 Spring 容器；构造器注入直接 `new OrderServiceImpl(mock1, mock2)`。
+5. **掩盖循环依赖**：字段/setter 注入能靠三级缓存"蒙混过关"，应用能启动但坏设计被隐藏；构造器环依赖启动直接 `BeanCurrentlyInCreationException`（详见第五节）。Spring Boot 2.6+ 还默认禁止循环引用，这块"便利"也没了。
+
+**那为什么以前大家都这么写？**：Spring 早期 XML 时代以 setter/property 注入为主；`@Autowired` 出来后，往字段上一贴是**最短的写法**。后来 Spring 4.3 起单构造器可省略 `@Autowired`，Lombok `@RequiredArgsConstructor` 又能一键生成构造器，"省代码"的优势消失，字段注入的缺点是实打实的——Spring 官方文档也明确推荐构造器注入。现在字段注入主要留在：测试类（`@SpringBootTest` 里 `@Autowired` 字段很常见，测试类不由你手动 `new`）和 `@Value` 配置字段。
 
 > 项目里仍有少量字段注入：`@Value("${order.timeout-minutes:30}") private int timeoutMinutes;`（`OrderServiceImpl:61`）。
 > 拆开看就明白：**它注入的不是"协作对象"，而是一个配置值**；同理 `TraceInterceptor` 里的采样配置走构造器，因为那是个完整的 Properties 对象。

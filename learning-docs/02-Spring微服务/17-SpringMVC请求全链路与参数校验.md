@@ -31,7 +31,7 @@
 ## ⚡ 30 秒速记卡（先背这个，再往下看推导）
 
 ```text
-① 九站：Filter → DispatcherServlet → 查表(HandlerMapping) → 解参+校验(HandlerAdapter) → Controller → 序列化 → 异常出口
+① 同步 JSON 请求经过 Filter → DispatcherServlet → HandlerMapping → preHandle → 解参和校验 → Controller → 写 JSON → postHandle → afterCompletion
 ② 取数四口：@RequestHeader 头 / @RequestParam 查询串 / @PathVariable 路径 / @RequestBody 请求体
 ③ 校验失败发生在"进方法之前"——方法体一行都不会执行
 ④ 分工口诀：Filter 管进门(容器) / Interceptor 管接口(MVC) / AOP 管方法(Spring)——Filter 里的异常 @ControllerAdvice 接不住
@@ -57,28 +57,85 @@
    ▼
 【站1】Tomcat 线程池接住连接（一个请求 = 一条 Tomcat 工作线程）
    ▼
-【站2】Filter 链（Servlet 规范最外层）        ← 项目实体：HeaderAuthenticationFilter
+【站2】Filter 链（Servlet 规范最外层，另见 user 服务的 HeaderAuthenticationFilter）
    ▼
 【站3】DispatcherServlet（前端控制器，总调度）
    ▼
 【站4】HandlerMapping 查表：/cart/add → CartController#addToCart(...)
+   ├── 匹配到的 HandlerInterceptor 依次执行 preHandle，全部放行才继续
    ▼
 【站5】HandlerAdapter 调参：把 HTTP 数据"翻译"成方法参数（@RequestHeader/@RequestBody…）
    ├──【站6】参数校验：@Valid 触发，失败直接抛异常（方法体还没执行）
    ▼
 【站7】Controller 方法执行 → Service → Mapper
    ▼
-【站8】返回值处理：Result 对象 → HttpMessageConverter（Jackson）→ JSON
-   ▼
-【站9】若中途抛异常 → HandlerExceptionResolver → @RestControllerAdvice（GlobalExceptionHandler）
-   ▼
-响应回去（原路返回：还有站的"下半场"要执行：postHandle、afterCompletion、Filter 后半段）
+【站8】返回值处理：Result 对象 → HttpMessageConverter（Jackson）→ JSON → postHandle
+
+【站9】异常分支（如站6校验失败）→ HandlerExceptionResolver → 匹配的 @ExceptionHandler
+
+同步请求收尾时，已放行的拦截器逆序执行 afterCompletion，随后返回外层 Filter。
 ```
 
 **先记这句总纲**：
 
 > **Filter 在门口（不管你是谁）；DispatcherServlet 是总台；HandlerMapping 查号；HandlerAdapter 带着翻译干活；
 > 参数校验发生在"进入方法之前"；异常有统一出口。**
+
+### 详细流程图（含三层边界、异常分支、拦截短路与 SSE 异步特例）
+
+```mermaid
+flowchart TD
+    Client["浏览器 / 前端<br/>POST /cart/add（Header: Authorization, Body: JSON）"]
+    Gateway["网关 ai-cs-gateway · AuthFilter（WebFlux GlobalFilter）<br/>校验 JWT → 清洗伪造头 → 透传 X-User-Id / X-User-Roles → 转发 ai-cs-order:8087"]
+
+    Client --> Gateway
+
+    subgraph ServletLayer["Servlet 容器层（异常不进 @RestControllerAdvice）"]
+        S1["【站1】Tomcat 工作线程池<br/>1 请求 = 1 工作线程（ThreadLocal 以线程为边界）"]
+        S2["【站2】Filter 链 · HeaderAuthenticationFilter<br/>读 X-User-Id / Roles → 写 SecurityContextHolder → chain.doFilter()"]
+        FilterErr["Filter 异常 / 401 & 403 拦截<br/>Security EntryPoint / AccessDeniedHandler 自写响应（不进 MVC 异常链）"]
+
+        subgraph MVCLayer["Spring MVC 核心层（DispatcherServlet.doDispatch 内部）"]
+            S3["【站3】DispatcherServlet（前端控制器 · 总调度）"]
+            S4["【站4】HandlerMapping 查表 + Interceptor.preHandle<br/>POST /cart/add → CartController#addToCart<br/>匹配拦截器（如 TraceInterceptor）顺序执行 preHandle"]
+            S4Reject["路由未命中 / preHandle 返回 false<br/>• 无路由默认容器 404（开开关才抛 NoHandlerFound）<br/>• 方法错抛 405<br/>• preHandle=false 短路，仅前序已放行拦截器执行 afterCompletion"]
+            S5["【站5】HandlerAdapter 参数绑定（四取数口 + ConversionService）<br/>@RequestHeader / @RequestParam / @PathVariable / @RequestBody（Jackson）"]
+            S6["【站6】参数校验（@Valid / @Validated · 进方法前执行）<br/>DTO 注解 @NotNull / @Min / @Max 或类级 @Validated"]
+
+            subgraph AOPLayer["Spring Bean 方法层（AOP 代理包裹）"]
+                S7["【站7】Spring AOP（如 IdempotentAspect）→ Controller → Service → Mapper"]
+                SSE["特例：SSE 流式对话（ChatController#chatStreamSse）<br/>快速返回 SseEmitter → 立即释放 Tomcat 线程 → 跳过本次 post/after<br/>后台 LLM Flux 持续 emitter.send() → 完成后二次 ASYNC 分派"]
+            end
+
+            S8["【站8】正常出口：HttpMessageConverter（Jackson）→ JSON<br/>随后已放行拦截器逆序执行 postHandle"]
+            S9["【站9】异常出口：HandlerExceptionResolver → @RestControllerAdvice<br/>GlobalExceptionHandler 统一输出 Result.fail<br/>BusinessException(200) / 三类校验异常 & 缺参(400) / 405 / 兜底 Exception(500)"]
+            After["MVC 收尾：仅 preHandle 返回 true 的拦截器逆序执行 afterCompletion<br/>上报 Trace、清理 MDC/ThreadLocal（注意：异常被消化后 ex 可能为 null）"]
+        end
+
+        Exit["容器回程：Filter finally 执行 SecurityContextHolder.clearContext()<br/>归还 Tomcat 线程 → HTTP 响应经网关返回前端"]
+    end
+
+    Gateway --> S1
+    S1 --> S2
+    S2 -. "鉴权失败 / Filter 抛异常" .-> FilterErr
+    S2 --> S3
+    S3 --> S4
+    S4 -. "404 / 405 / preHandle=false" .-> S4Reject
+    S4Reject -. "405 或开开关的 404" .-> S9
+    S4Reject -. "preHandle=false" .-> After
+    S4 --> S5
+    S5 -. "缺参(400) / 类型不匹配(500)" .-> S9
+    S5 --> S6
+    S6 -. "校验失败（方法体一行不执行）<br/>MethodArgumentNotValid / Bind / ConstraintViolation" .-> S9
+    S6 --> S7
+    S7 -. "返回 SseEmitter" .-> SSE
+    S7 -. "抛 BusinessException / 系统异常" .-> S9
+    S7 --> S8
+    S8 --> After
+    S9 --> After
+    SSE -. "二次 ASYNC 完成" .-> After
+    After --> Exit
+```
 
 ---
 
@@ -147,13 +204,13 @@ public class HeaderAuthenticationFilter extends OncePerRequestFilter {   // ← 
 
 ```text
 DispatcherServlet.doDispatch() 的白话版：
-  1. 问 HandlerMapping：这个 URL 归谁？           → 得到 CartController#addToCart + 一堆拦截器
-  2. 问 HandlerAdapter：谁会调这个方法？           → 得到 RequestMappingHandlerAdapter
-  3. 依次执行拦截器 preHandle（TraceInterceptor 在这层）
-  4. 调 HandlerAdapter.handle()：解析参数 → 校验 → 反射调用 Controller 方法
-  5. 拿到返回值 → 交给 HandlerMethodReturnValueHandler → 序列化成 JSON
-  6. 途中任何异常 → 交给 HandlerExceptionResolver（GlobalExceptionHandler 在这层）
-  7. 执行拦截器 postHandle / afterCompletion
+  1. HandlerMapping 返回 HandlerExecutionChain，里面有目标 handler 和匹配的拦截器。
+  2. 按顺序执行 preHandle。遇到 false 就结束本次分派，具体回调见 §3.2。
+  3. 选择 HandlerAdapter。注解控制器通常使用 RequestMappingHandlerAdapter。
+  4. handle() 解析参数、校验、调用 Controller、处理返回值（例如写 JSON）。
+  5. 同步处理正常返回后，逆序调用 postHandle。
+  6. 若前面抛出异常，交给 HandlerExceptionResolver 尝试处理。若有视图则渲染。
+  7. 逆序调用已放行拦截器的 afterCompletion。异步分派单独看第四节。
 ```
 
 > **为什么要有"前端控制器"这个设计**（面试可能问）：把"公共的调度逻辑"集中一处，避免每个 Servlet 重复写路由、参数解析、异常处理——本质仍是**横切逻辑集中化**的思想（和 AOP 同源）。
@@ -255,12 +312,12 @@ public Result<CartVO> addToCart(@RequestHeader("X-User-Id") Long userId,
 | **方法级** `@Validated` + 参数上 `@NotBlank`（如 `ChatController` 的 SSE 参数） | `ConstraintViolationException` | `GlobalExceptionHandler:68-76` |
 
 > **`@Valid` 与 `@Validated` 的区别（面试常考）**：
-> - `@Valid` 是 **Jakarta 标准**注解，用在"级联校验/参数"；
-> - `@Validated` 是 **Spring** 的注解，加 `@Validated` 在类上才会启用**方法级**校验（AOP 干的事，属于 15 篇的"代理"家族）。
-> 项目里两种都有：DTO 上用 `@Valid`，Controller 方法参数（`@NotBlank`）靠**类级 `@Validated`**——
-> grep 实证 12 个 Controller 类级标注（`ChatController:53`、`UserController:23`、`SearchController:25`…），
-> 其中 `ChatFeedbackController:24-28` 的类注释专门写了这层分工：
-> "`@Validated`（类级）激活方法参数上的约束校验；`@Valid @RequestBody` 触发对请求体嵌套对象的 Bean Validation"。
+> - `@Valid` 是 **Jakarta 标准**注解，主要负责对象校验和级联校验。它本身不支持校验分组。
+> - `@Validated` 是 **Spring** 的注解，提供校验分组能力。放在 `@RequestBody` 参数上可以选择分组，例如 `@Validated(UserValidationGroups.Create.class)`。嵌套对象是否继续校验，仍取决于嵌套字段上有没有 `@Valid`。
+> - 方法参数上的 `@NotBlank`、`@Min` 这类**直接约束**属于方法级校验。项目在 Controller 类上放 `@Validated`，交给 Spring 的方法校验代理处理，所以当前会得到 `ConstraintViolationException`。
+> - Spring Framework 6.1+ 的 MVC 还内置了控制器方法校验。去掉类级 `@Validated` 后，MVC 可以直接处理方法参数约束，通常抛 `HandlerMethodValidationException`。项目当前保留类级 `@Validated`，因而沿用代理路径和项目已有的 `ConstraintViolationException` 处理器。
+
+项目里两种都有：DTO 请求体通常写 `@Valid`，用户注册和更新用参数级 `@Validated(Create/Update.class)` 选择分组，`ChatController:53`、`UserController:23`、`SearchController:25` 等类级 `@Validated` 用于方法参数约束。
 
 ### 2.7 站7-8：Controller 执行与返回值序列化
 
@@ -327,57 +384,139 @@ public class GlobalExceptionHandler {
 
 ## 三、Filter vs Interceptor vs AOP：三方对比（面试必考）
 
-这三者都能"拦截请求"，但**位置、能力、归属**完全不同。项目里恰好各有一个真实实体，正好对照：
+这里的 **Interceptor 指 Spring MVC 的 `HandlerInterceptor` 接口**。它最有用的时机是 **MVC 已找到目标方法，但还没把 HTTP 请求解析成 Java 实参**。例如，想知道一次参数校验失败的请求原本会调用哪个 Controller 方法，可以在 `preHandle` 里记录。
 
-| 维度 | Filter | HandlerInterceptor | Spring AOP |
+| 维度 | Servlet Filter | HandlerInterceptor | Spring AOP |
 |---|---|---|---|
-| **规范归属** | Servlet 容器（Tomcat） | Spring MVC | Spring AOP（代理） |
-| **项目实体** | `HeaderAuthenticationFilter`（user 服务） | `TraceInterceptor`（chat 可观测性） | `IdempotentAspect`（common 幂等） |
-| 能拿到什么 | `ServletRequest` / `Response`，**不知道目标方法** | `handler`（知道要执行哪个方法）、`ModelAndView` | 方法、参数、返回值、异常，**最全** |
-| 怎么注册 | `@Component` 自动 / `FilterRegistrationBean` | `WebMvcConfigurer#addInterceptors` | `@Aspect` + `@Around`（切点决定范围） |
-| 能否改参数 | 能（包一层 request） | 能（preHandle 阶段） | 能（改 `joinPoint.getArgs()`） |
-| 典型用途 | 编码、跨域、安全过滤 | 鉴权上下文、trace、日志 | 事务、缓存、幂等、权限注解 |
+| 拦截对象 | 匹配 Servlet 过滤器映射的请求 | MVC 选中的 handler，可按路径筛选 | 命中切点且经过代理的 Bean 方法，定时任务调用也能触发 |
+| 何时放行 | 调 `chain.doFilter(request, response)` | `preHandle` 返回 `true` | `@Around` 中调 `proceed()` |
+| 能拿到什么 | 请求和响应，进入 MVC 前尚未选定目标方法 | 请求、响应和 `handler`，可读目标方法及注解 | 方法、已解析的实参、返回值或异常 |
+| 如何传递或更改数据 | 可包装请求、响应再传入过滤链 | 可用 `request.setAttribute` 传值，此时还没有 Controller 实参数组 | 环绕通知可调用 `proceed(newArgs)` 或调整返回值 |
+| 怎么接入 | Servlet 注册、`FilterRegistrationBean` 或 Security 过滤链 | `WebMvcConfigurer#addInterceptors` | 将切面注册为 Bean，配置切点并启用代理 |
+| 项目例子 | user 的 `HeaderAuthenticationFilter` 设置身份 | chat 的 `TraceInterceptor` 记录调用链 | common 的 `IdempotentAspect` 拦截标有 `@Idempotent` 的方法，业务接入情况见 [第 14 篇](14-分布式幂等设计.md) |
 
-**执行顺序（一个请求的完整"穿过"过程）**：
+下面用一次**同步 JSON 请求**表示相对顺序。表中示例来自不同模块，图里的 AOP 假设命中了 Controller 方法。
 
 ```text
-Filter.preHandle（Before）
-  │
-  ├─ DispatcherServlet
-  │    ├─ Interceptor.preHandle          ← TraceInterceptor：开始 trace
-  │    │     └─ AOP 环绕通知.前          ← IdempotentAspect：占位
-  │    │           └─ ★ Controller 方法执行 ★
-  │    │     └─ AOP 环绕通知.后          ← 业务成功：保留占位
-  │    ├─ Interceptor.postHandle         ← 视图渲染前（JSON 场景很少用）
-  │    └─ Interceptor.afterCompletion    ← 无论成败都执行：TraceInterceptor 在这里落库 + 清理
-  │
-Filter.preHandle（After）→ 返回响应
+Filter.doFilter 进入
+  └─ chain.doFilter → DispatcherServlet
+       ├─ HandlerMapping 找到 handler 和拦截器链
+       ├─ preHandle → 放行
+       ├─ HandlerAdapter 解析参数、校验
+       │    ├─ AOP 进入 → Controller 方法 → AOP 返回
+       │    └─ HttpMessageConverter 写 JSON
+       ├─ postHandle
+       └─ afterCompletion
+返回 Filter，在 finally 中做清理
 ```
 
-**项目里的"为什么选它"注释（可以直接背去面试）**：
+### 3.1 哪些异常能交给 `@RestControllerAdvice`？
+
+| 发生位置 | MVC 的处理方式 |
+|---|---|
+| `preHandle` 或 `postHandle` 抛异常，参数绑定、Controller 或同步调用的 Service / AOP 抛异常 | `DispatcherServlet` 交给 `HandlerExceptionResolver` 尝试解析，匹配的 `@ExceptionHandler` 有机会处理。响应已经提交时，可能无法改写响应体 |
+| `preHandle` 返回 `false` | 正常中止，没有异常可供解析。拦截器要自行设置状态码并按需写响应，否则客户端可能收到空的 HTTP 200 |
+| `afterCompletion` 自身抛异常 | MVC 记录日志并继续其他清理回调，不再交给全局异常处理器 |
+| Filter 自身在 MVC 外抛异常 | 默认不会进入 MVC 异常解析链，由过滤链或容器处理 |
+
+### 3.2 HandlerInterceptor 的三个回调，谁先执行？
+
+`HandlerMapping` 把目标处理器和匹配的拦截器放进 `HandlerExecutionChain`。`DispatcherServlet` 调用这条链。三个方法都有默认实现，可以按需覆写。
+
+| 回调 | 同步请求中的时机 | 常见用途与边界 |
+|---|---|---|
+| `preHandle(request, response, handler)` | 路由已匹配，参数解析和 `@Valid` 校验还没开始 | 默认返回 `true`。可记录开始时间、读取方法注解。返回 `false` 时，后续拦截器和 Controller 都不执行 |
+| `postHandle(request, response, handler, modelAndView)` | `HandlerAdapter.handle()` 正常返回后，视图渲染前 | 可补充页面模型。`@ResponseBody` 接口此时通常已写出响应，`modelAndView` 通常为 `null`。统一处理 JSON 返回对象可用 `ResponseBodyAdvice` |
+| `afterCompletion(request, response, handler, ex)` | 本次分派结束时，包含视图渲染或异常处理之后 | 用于计时和清理。只有本次 `preHandle` 成功返回 `true` 的拦截器才有资格执行 |
+
+**举例**　同一路径上有 A、B 两个拦截器，按 `.order(0)`、`.order(1)` 排序。下表中 `pre`、`post`、`after` 分别代表上面三个回调。
+
+| 情况 | 执行顺序 |
+|---|---|
+| 正常返回 | `A.pre → B.pre → Controller → B.post → A.post → B.after → A.after` |
+| A 放行，B 返回 `false` | `A.pre → B.pre → A.after`，B 自己没有 `after` |
+| A 放行，B 的 `preHandle` 抛异常 | `A.pre → B.pre → MVC 尝试处理异常 → A.after` |
+| 都放行，`@Valid` 校验失败 | `A.pre → B.pre → 校验失败 → MVC 尝试处理异常 → B.after → A.after`，Controller 方法体未执行 |
+| 都放行，Controller 抛异常 | `A.pre → B.pre → Controller 抛异常 → MVC 尝试处理异常 → B.after → A.after`，跳过 `postHandle` |
+
+为什么 B 拒绝时只有 A 清理？`HandlerExecutionChain.applyPreHandle` 在每个拦截器返回 `true` 后才更新 `interceptorIndex`。B 拒绝时，索引还指向 A。`triggerAfterCompletion` 从这个索引倒着调用。**如果 B 在拒绝或抛异常之前已经设置了 `ThreadLocal`，B 要在退出前自行清理。**
+
+另一个面试追问是 `ex == null` 能否证明业务成功。异常经 `@ExceptionHandler` 处理后，`afterCompletion` 收到的 `ex` 也可能是 `null`。例如，参数校验失败被转成 HTTP 400，两个 `afterCompletion` 仍可收到 `null`。排查时还要结合 HTTP 状态码和业务结果。
+
+### 3.3 写一个能看见执行顺序的拦截器
+
+下面是教学示例。它只给 `/demo/**` 下的同步接口计时，要求请求携带 `X-Request-Id`。开始时间存在当前请求上，避免并发请求覆盖同一个拦截器实例的字段。
 
 ```java
-// ai-cs-chat/src/main/java/com/aics/chat/config/ObservabilityWebConfig.java:15-22（类注释节选）
-// 为什么用 MVC 拦截器而不是 Filter 或 AOP？
-//  - 拦截器能拿到精确的 URL 路径匹配：addPathPatterns("/chat/**", "/agent/**") 精确圈定，
-//    Filter 则要手写路径判断；
-//  - 与 MVC 生命周期契合：preHandle 在 controller 前、postHandle 在渲染前触发，
-//    天然适配"请求进入开始 trace、响应结束结束 trace"的语义；AOP 无法感知 URL 匹配。
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+class TimingInterceptor implements HandlerInterceptor {
+    private static final String START = TimingInterceptor.class.getName() + ".start";
+
+    @Override
+    public boolean preHandle(HttpServletRequest req, HttpServletResponse res, Object handler) {
+        // 静态资源等处理器也可能匹配路径，先判断类型
+        if (!(handler instanceof HandlerMethod method)) return true;
+        String id = req.getHeader("X-Request-Id");
+        if (id == null || id.isBlank()) {
+            res.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            return false;  // 本拦截器不会再收到 afterCompletion
+        }
+        req.setAttribute(START, System.nanoTime());
+        System.out.printf("preHandle %s#%s%n", method.getBeanType().getSimpleName(),
+                method.getMethod().getName());
+        return true;
+    }
+
+    @Override
+    public void postHandle(HttpServletRequest req, HttpServletResponse res,
+                           Object handler, ModelAndView modelAndView) {
+        if (!(handler instanceof HandlerMethod)) return;
+        System.out.println("postHandle");
+        if (modelAndView != null) modelAndView.addObject("requestId", req.getHeader("X-Request-Id"));
+    }
+
+    @Override
+    public void afterCompletion(HttpServletRequest req, HttpServletResponse res,
+                                Object handler, Exception ex) {
+        if (req.getAttribute(START) instanceof Long start) {
+            System.out.printf("afterCompletion HTTP %d, %d ms%n",
+                    res.getStatus(), (System.nanoTime() - start) / 1_000_000);
+        }
+    }
+}
+
+@Configuration(proxyBeanMethods = false)
+class DemoWebConfig implements WebMvcConfigurer {
+    @Override
+    public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(new TimingInterceptor())
+                .addPathPatterns("/demo/**")
+                .excludePathPatterns("/demo/health")
+                .order(0);
+    }
+}
 ```
 
-**记忆口诀**：
+`handler` 的声明类型是 `Object`。遇到 `HandlerMethod` 时，可以用 `method.getMethodAnnotation(某注解.class)` 读取方法注解。给拦截器类加 `@Component` 只会注册 Bean，还需要将它加入 MVC 拦截器链。已有 Bean 时，在配置类中用构造器注入并传给 `addInterceptor` 即可。
 
-> **Filter 管"进不进得来"（容器级）；Interceptor 管"哪个接口、要不要记录"（MVC 级）；AOP 管"哪个方法、事务缓存权限"（方法级）。**
-> 范围：Filter 最大 → Interceptor 中 → AOP 最小（最贴业务方法）。
+假设 `/demo/orders` 已映射到同步 Controller。带上 `X-Request-Id` 并成功返回时，控制台依次打印 `preHandle → postHandle → afterCompletion`。去掉请求头时，示例直接返回 HTTP 400，三个打印语句都不会执行。访问 `/demo/health` 则完全跳过这个拦截器。
 
-### 3.1 一个容易答错的细节
+### 3.4 项目实战 · 跟一次 `POST /chat/send`
 
-**异常从哪一层抛出，能不能被 `@RestControllerAdvice` 接住？**
+1. **注册**　[ObservabilityWebConfig.java 第 34–38 行](../../ai-cs-chat/src/main/java/com/aics/chat/config/ObservabilityWebConfig.java#L34-L38) 用 `registry.addInterceptor(new TraceInterceptor(...)).addPathPatterns("/chat/**", "/agent/**")` 注册。`POST /chat/send` 和 `POST /chat/agent/confirm` 都命中 `/chat/**`。
+2. **开始追踪**　[TraceInterceptor.java 第 32–58 行](../../ai-cs-chat/src/main/java/com/aics/chat/observability/TraceInterceptor.java#L32-L58) 读取 `X-User-Id`、`sessionId`（缺失时尝试 `sessionKey`），按 URI 判断场景，调用 `TraceContextHolder.begin`。未命中采样也返回 `true`，业务照常执行。
+3. **执行接口**　[ChatController.chat](../../ai-cs-chat/src/main/java/com/aics/chat/controller/ChatController.java#L78-L91) 要求 `message` 参数。如果请求缺少它，`preHandle` 已运行，MVC 在解析参数时就会报错，`chat()` 方法体不会执行。正常返回 JSON 时，这个拦截器也无需修改视图，所以沿用默认的空 `postHandle`。
+4. **结束追踪**　[TraceInterceptor.java 第 62–84 行](../../ai-cs-chat/src/main/java/com/aics/chat/observability/TraceInterceptor.java#L62-L84) 有上下文才上报。它在 `ex != null` 或 HTTP 状态码 ≥ 500 时标记失败，调用 `TraceRecorder.record`，在 `finally` 清理当前线程的 `ThreadLocal` 和 MDC。单凭 HTTP 400 不会触发这里的失败标记。
 
-| 抛出位置 | 能否被全局异常处理器接住 |
-|---|---|
-| Controller / Service / Interceptor / AOP | ✅ 能（都在 DispatcherServlet 的异常链里） |
-| **Filter**（在 DispatcherServlet 之前） | ❌ 不能！Filter 里的异常不会进 `HandlerExceptionResolver`（项目 `HeaderAuthenticationFilter` 因此不做业务校验，异常一律交给后续链路） |
+可对照 [TraceInterceptorTest](../../ai-cs-chat/src/test/java/com/aics/chat/observability/TraceInterceptorTest.java#L35-L78) 看正常采样、异常和零采样。该测试直接调用拦截器方法，验证 MVC 的注册和执行顺序还需要经过 `DispatcherServlet`。
 
 ---
 
@@ -408,8 +547,19 @@ SSE 请求：Tomcat 线程 ──► 方法返回 SseEmitter（"预约单"）─
 由此推出三个"必须知道"：
 
 1. **SSE 接口的业务方法要"快速返回 emitter"**，不能在里面阻塞等 LLM 全部生成完；
-2. **ThreadLocal 上下文跨线程会丢**：所以项目在异步链路用 `TraceContextHolder.capture()/restore()` 显式传播（见 `TraceInterceptor` 类注释与 [05-AI集成/01/05](../05-AI集成/01-SpringAI框架集成/05-LLM可观测性评估与成本治理实现文档.md)）；
-3. **拦截器 `afterCompletion` 的时机**：异步请求下，它在**异步处理完成（emitter 完成）后**才触发——这正是项目"trace 落库"能覆盖整段流式对话的原因（`TraceInterceptor:68-71` 注释明确写了"SSE 场景则在 emitter 完成后触发"）。
+2. **线程切换时要传递上下文**。项目的部分异步调用通过 `TraceContextHolder.capture()/restore()` 显式传播，见 [LLM 可观测性](../05-AI集成/01-SpringAI框架集成/05-LLM可观测性评估与成本治理实现文档.md)。
+3. **一个 HTTP 请求可能进入 MVC 两次**。以 `POST /chat/stream/sse` 正常完成并重新分派为例，两个阶段的回调如下。
+
+```text
+首次 REQUEST    preHandle → Controller 返回 SseEmitter → 启动异步处理
+                → afterConcurrentHandlingStarted（仅 AsyncHandlerInterceptor）
+                → 释放原线程，本次跳过 postHandle 和 afterCompletion
+
+完成后 ASYNC    preHandle 再次执行 → MVC 处理异步结果（不重新调用业务方法）
+                → 正常返回时 postHandle → afterCompletion
+```
+
+**项目边界**　当前 `TraceInterceptor` 实现的是普通 `HandlerInterceptor`。每次进入 `preHandle` 都尝试开始采样，重新分派时可能生成新的 trace。结束线程上的 `clear()` 也无法清理另一条线程的 `ThreadLocal`。若要跟踪整段 SSE，可把首次采样结果保存在请求属性中，在 `ASYNC` 分派时恢复，并用 `AsyncHandlerInterceptor.afterConcurrentHandlingStarted` 清理原线程。超时或断连还要考虑没有重新分派的情况，使用异步完成、超时和错误回调做幂等清理。
 
 > SSE 与 WebSocket 的选型对比见 [04-中间件/05-SSE与WebSocket实时通信](../04-中间件/05-SSE与WebSocket实时通信.md)。
 
@@ -437,11 +587,11 @@ SSE 请求：Tomcat 线程 ──► 方法返回 SseEmitter（"预约单"）─
 1. **参数名丢失**：`@RequestParam String sessionId` 在没开 `-parameters` 的工程里会报"找不到参数名"。
    项目根 POM 已开启 `maven.compiler.parameters`；@RequestParam/@RequestHeader 显式写名字更保险（项目全程显式写名）。
 2. **`@RequestBody` 的流只能读一次**：Filter/Interceptor 里如果读了 body，后续 Jackson 反序列化会拿到空。
-   需要多次读取就包装 `ContentCachingRequestWrapper`（项目未做，因为没这个需求）。
+   做请求日志时可在 Filter 中用 `ContentCachingRequestWrapper` 包装，等下游读完再取缓存。它只缓存已读内容，无法让下游重新读取已被拦截器消费的输入流。
 3. **校验注解不生效**：DTO 上写了 `@NotNull` 但方法参数**忘了加 `@Valid`**——最常见的一种"静默失效"。
 4. **404 不走异常**：想统一 `Result` 结构就要开 `throw-exception-if-no-handler-found`，否则前端拿到的是容器默认 404 页面/空体。
 5. **Filter 里的 ThreadLocal 不清理**：Tomcat 线程会复用，**下个请求可能带着上个请求的身份**。
-   项目 `HeaderAuthenticationFilter` 用 `finally { SecurityContextHolder.clearContext(); }` 锁死这个坑；`TraceInterceptor` 同理（`TraceContextHolder.clear()`）。
+   项目 `HeaderAuthenticationFilter` 在 `finally` 中清理身份。同步请求下 `TraceInterceptor` 在 `afterCompletion` 中清理追踪上下文，异步时要分线程处理，见第四节。
 
 ---
 
@@ -456,7 +606,7 @@ SSE 请求：Tomcat 线程 ──► 方法返回 SseEmitter（"预约单"）─
 校验三异常：MethodArgumentNotValid（@RequestBody）/ BindException（对象绑定）/ ConstraintViolation（方法级 @Validated）
 @Valid（标准）vs @Validated（Spring 方法级）· @RestController = @Controller + @ResponseBody
 Filter（容器级，接不住 @ControllerAdvice）→ Interceptor（MVC 级，能拿 handler）→ AOP（方法级，能改参数返回值）
-项目锚点：HeaderAuthenticationFilter（唯一 Filter，finally 清 ThreadLocal）· TraceInterceptor（唯一拦截器，afterCompletion 落库）· CartController+CartAddDTO（参数与校验）· GlobalExceptionHandler（异常出口）· ChatController SseEmitter（异步请求 afterCompletion 时机不同）
+项目示例包括 HeaderAuthenticationFilter（finally 清理身份）、TraceInterceptor（afterCompletion 上报追踪信息）、CartController 和 CartAddDTO（参数与校验）、GlobalExceptionHandler（异常处理）、ChatController（SSE 异步分派）
 ```
 
 ### 高频追问链
@@ -481,6 +631,7 @@ Filter（容器级，接不住 @ControllerAdvice）→ Interceptor（MVC 级，�
 - [ ] 能说清 `@Valid` 触发校验的完整链路（从 DTO 注解到 GlobalExceptionHandler）
 - [ ] 能背出三种校验异常各自对应的场景
 - [ ] 能用一张表说出 Filter / Interceptor / AOP 的三点区别 + 项目实体
+- [ ] 能画出 A、B 两个拦截器在正常返回、B 拒绝、参数校验失败时的回调顺序，并解释为什么 `ex == null` 也可能是 HTTP 400
 - [ ] 能解释"Filter 抛异常为什么接不住"和"404 为什么要开开关才走异常链"
 - [ ] 能解释 SSE 接口的线程模型与 afterCompletion 时机差异
 
